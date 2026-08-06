@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if [[ -x ".venv/bin/python3" ]]; then
+  PYTHON_BIN=".venv/bin/python3"
+elif command -v python3 >/dev/null 2>&1; then
+  PYTHON_BIN="$(command -v python3)"
+else
+  echo "Python 3 is required but was not found." >&2
+  exit 1
+fi
+
+if [[ "$(uname -s)" == "Darwin" ]] && \
+   [[ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null || printf '0')" == "1" ]]; then
+  exec /usr/bin/arch -arm64 "$PYTHON_BIN" "$@"
+fi
+
+exec "$PYTHON_BIN" "$@"

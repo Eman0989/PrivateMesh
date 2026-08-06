@@ -10,6 +10,12 @@
   "scripts": {
     "dev:web": "npm run dev --workspace=apps/web",
     "build:web": "npm run build --workspace=apps/web",
-    "lint:web": "npm run lint --workspace=apps/web"
+    "lint:web": "npm run lint --workspace=apps/web",
+    "dev:api": "./scripts/python -m uvicorn privatemesh_api.main:app --reload --app-dir apps/api --host 127.0.0.1 --port 8000",
+    "test:api": "./scripts/python -m pytest",
+    "lint:api": "./scripts/python -m ruff check .",
+    "format:api": "./scripts/python -m ruff format .",
+    "format:api:check": "./scripts/python -m ruff format --check .",
+    "check": "npm run lint:web && npm run build:web && npm run lint:api && npm run format:api:check && npm run test:api"
   }
 }

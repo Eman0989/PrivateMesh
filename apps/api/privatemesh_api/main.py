@@ -1,0 +1,47 @@
+"""FastAPI application for the PrivateMesh coordination service."""
+
+from typing import Literal
+
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+from privatemesh_api import __version__
+
+
+class HealthResponse(BaseModel):
+    """Health information returned by the API."""
+
+    status: Literal["ok"]
+    service: str
+    version: str
+
+
+app = FastAPI(
+    title="PrivateMesh API",
+    version=__version__,
+    description=(
+        "Coordination service for privacy-preserving federated machine-learning experiments."
+    ),
+)
+
+
+@app.get("/", tags=["system"])
+async def root() -> dict[str, str]:
+    """Return basic service information."""
+
+    return {
+        "name": "PrivateMesh API",
+        "status": "running",
+        "documentation": "/docs",
+    }
+
+
+@app.get("/health", response_model=HealthResponse, tags=["system"])
+async def health() -> HealthResponse:
+    """Report whether the coordination service is healthy."""
+
+    return HealthResponse(
+        status="ok",
+        service="privatemesh-api",
+        version=__version__,
+    )
