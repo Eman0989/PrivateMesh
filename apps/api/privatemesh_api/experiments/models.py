@@ -1,0 +1,72 @@
+"""Domain models for federated-learning experiments."""
+
+from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Literal
+from uuid import UUID, uuid4
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class AggregationStrategy(StrEnum):
+    """Supported global model aggregation strategies."""
+
+    FEDAVG = "fedavg"
+    COORDINATE_MEDIAN = "coordinate_median"
+    TRIMMED_MEAN = "trimmed_mean"
+
+
+class ExperimentStatus(StrEnum):
+    """Lifecycle states for a federated experiment."""
+
+    DRAFT = "draft"
+    WAITING_FOR_CLIENTS = "waiting_for_clients"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+class ExperimentCreate(BaseModel):
+    """Configuration supplied when creating an experiment."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+    )
+
+    name: str = Field(min_length=3, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    rounds: int = Field(default=10, ge=1, le=1000)
+    minimum_clients: int = Field(default=2, ge=2, le=100)
+    local_epochs: int = Field(default=1, ge=1, le=100)
+    learning_rate: float = Field(default=0.01, gt=0, le=1)
+    aggregation_strategy: AggregationStrategy = AggregationStrategy.FEDAVG
+    model_type: Literal["logistic_regression"] = "logistic_regression"
+    dataset_type: Literal["synthetic_fraud"] = "synthetic_fraud"
+
+
+class Experiment(BaseModel):
+    """Stored representation of a federated experiment."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID = Field(default_factory=uuid4)
+    name: str
+    description: str | None = None
+    rounds: int
+    minimum_clients: int
+    local_epochs: int
+    learning_rate: float
+    aggregation_strategy: AggregationStrategy
+    model_type: Literal["logistic_regression"]
+    dataset_type: Literal["synthetic_fraud"]
+    status: ExperimentStatus = ExperimentStatus.DRAFT
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+
+    @classmethod
+    def from_create(cls, payload: ExperimentCreate) -> "Experiment":
+        """Create a stored experiment from validated input."""
+
+        return cls(**payload.model_dump())

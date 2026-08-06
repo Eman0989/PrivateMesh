@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from privatemesh_api import __version__
+from privatemesh_api.experiments.router import router as experiments_router
 
 
 class HealthResponse(BaseModel):
@@ -23,6 +24,8 @@ app = FastAPI(
         "Coordination service for privacy-preserving federated machine-learning experiments."
     ),
 )
+
+app.include_router(experiments_router)
 
 
 @app.get("/", tags=["system"])
