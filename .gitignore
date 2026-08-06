@@ -1,0 +1,37 @@
+# JavaScript
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Data and model artifacts
+data/
+artifacts/
+models/
+*.onnx
+*.pt
+*.pth
+
+# Logs
+*.log
+logs/
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
