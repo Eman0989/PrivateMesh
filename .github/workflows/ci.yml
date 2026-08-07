@@ -1,0 +1,148 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint frontend
+        run: npm run lint:web
+
+      - name: Build frontend
+        run: npm run build:web
+
+      - name: Test frontend
+        run: npm run test:web
+
+      - name: Check whitespace
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch origin "${{ github.base_ref }}"
+            git diff --check               "origin/${{ github.base_ref }}...HEAD"
+          else
+            git diff --check HEAD^ HEAD
+          fi
+
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+
+      - name: Lint backend
+        run: npm run lint:api
+
+      - name: Check backend formatting
+        run: npm run format:api:check
+
+      - name: Test backend
+        run: npm run test:api
+
+  federation-integration:
+    name: Federation integration
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+
+      - name: Run four-bank federation
+        shell: bash
+        run: |
+          ./scripts/python -m uvicorn \
+            privatemesh_api.main:app \
+            --app-dir apps/api \
+            --host 127.0.0.1 \
+            --port 8000 \
+            >/tmp/privatemesh-api.log 2>&1 &
+
+          API_PID=$!
+
+          cleanup() {
+            kill "$API_PID" 2>/dev/null || true
+            wait "$API_PID" 2>/dev/null || true
+          }
+
+          trap cleanup EXIT
+
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null; then
+              break
+            fi
+
+            sleep 1
+          done
+
+          curl -fsS http://127.0.0.1:8000/health
+
+          PRIVATEMESH_INTEGRATION=1 \
+          npm exec \
+            --workspace=apps/web \
+            vitest run \
+            src/simulation/multiClientSimulation.integration.test.ts
+
+      - name: Show API log on failure
+        if: failure()
+        run: cat /tmp/privatemesh-api.log
