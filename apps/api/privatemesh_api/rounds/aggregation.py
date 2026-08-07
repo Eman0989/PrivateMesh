@@ -1,13 +1,17 @@
 """Federated model aggregation algorithms."""
 
 from dataclasses import dataclass
+from statistics import median
 
+from privatemesh_api.experiments.models import AggregationStrategy
 from privatemesh_api.rounds.models import LocalModelUpdate
+
+TRIM_FRACTION = 0.20
 
 
 @dataclass(frozen=True, slots=True)
-class FedAvgResult:
-    """Numerical result produced by federated averaging."""
+class AggregationResult:
+    """Numerical result produced by a global aggregation strategy."""
 
     weights: tuple[float, ...]
     bias: float
@@ -35,13 +39,13 @@ def _weighted_optional_metric(
     )
 
 
-def federated_average(
+def _validate_updates(
     updates: list[LocalModelUpdate],
-) -> FedAvgResult:
-    """Compute sample-weighted federated averaging."""
+) -> tuple[int, int]:
+    """Validate compatible local model updates."""
 
     if not updates:
-        raise ValueError("Federated averaging requires at least one model update.")
+        raise ValueError("Aggregation requires at least one model update.")
 
     model_dimension = len(updates[0].weights)
 
@@ -50,14 +54,18 @@ def federated_average(
 
     total_sample_count = sum(update.sample_count for update in updates)
 
-    weights = tuple(
-        sum(update.weights[index] * update.sample_count for update in updates) / total_sample_count
-        for index in range(model_dimension)
-    )
+    return model_dimension, total_sample_count
 
-    bias = sum(update.bias * update.sample_count for update in updates) / total_sample_count
 
-    return FedAvgResult(
+def _build_result(
+    updates: list[LocalModelUpdate],
+    weights: tuple[float, ...],
+    bias: float,
+    total_sample_count: int,
+) -> AggregationResult:
+    """Build the shared aggregation result representation."""
+
+    return AggregationResult(
         weights=weights,
         bias=bias,
         total_sample_count=total_sample_count,
@@ -70,3 +78,113 @@ def federated_average(
             "training_accuracy",
         ),
     )
+
+
+def federated_average(
+    updates: list[LocalModelUpdate],
+) -> AggregationResult:
+    """Compute sample-weighted federated averaging."""
+
+    model_dimension, total_sample_count = _validate_updates(updates)
+
+    weights = tuple(
+        sum(update.weights[index] * update.sample_count for update in updates) / total_sample_count
+        for index in range(model_dimension)
+    )
+
+    bias = sum(update.bias * update.sample_count for update in updates) / total_sample_count
+
+    return _build_result(
+        updates,
+        weights,
+        bias,
+        total_sample_count,
+    )
+
+
+def coordinate_median(
+    updates: list[LocalModelUpdate],
+) -> AggregationResult:
+    """Compute an unweighted coordinate-wise median."""
+
+    model_dimension, total_sample_count = _validate_updates(updates)
+
+    weights = tuple(
+        float(median(update.weights[index] for update in updates))
+        for index in range(model_dimension)
+    )
+
+    bias = float(median(update.bias for update in updates))
+
+    return _build_result(
+        updates,
+        weights,
+        bias,
+        total_sample_count,
+    )
+
+
+def _trimmed_coordinate(
+    values: list[float],
+) -> float:
+    """Return a symmetric twenty-percent trimmed mean."""
+
+    if len(values) < 3:
+        raise ValueError("Trimmed mean requires at least three model updates.")
+
+    ordered = sorted(values)
+
+    trim_count = max(
+        1,
+        int(len(ordered) * TRIM_FRACTION),
+    )
+
+    if trim_count * 2 >= len(ordered):
+        raise ValueError("Trimmed mean would remove all model updates.")
+
+    retained = ordered[trim_count : len(ordered) - trim_count]
+
+    return sum(retained) / len(retained)
+
+
+def trimmed_mean(
+    updates: list[LocalModelUpdate],
+) -> AggregationResult:
+    """Compute a coordinate-wise symmetric trimmed mean."""
+
+    model_dimension, total_sample_count = _validate_updates(updates)
+
+    if len(updates) < 3:
+        raise ValueError("Trimmed mean requires at least three model updates.")
+
+    weights = tuple(
+        _trimmed_coordinate([update.weights[index] for update in updates])
+        for index in range(model_dimension)
+    )
+
+    bias = _trimmed_coordinate([update.bias for update in updates])
+
+    return _build_result(
+        updates,
+        weights,
+        bias,
+        total_sample_count,
+    )
+
+
+def aggregate_updates(
+    updates: list[LocalModelUpdate],
+    strategy: AggregationStrategy,
+) -> AggregationResult:
+    """Dispatch local updates to the configured strategy."""
+
+    if strategy == AggregationStrategy.FEDAVG:
+        return federated_average(updates)
+
+    if strategy == AggregationStrategy.COORDINATE_MEDIAN:
+        return coordinate_median(updates)
+
+    if strategy == AggregationStrategy.TRIMMED_MEAN:
+        return trimmed_mean(updates)
+
+    raise ValueError(f"Unsupported aggregation strategy: {strategy}")

@@ -31,6 +31,7 @@ def reset_repositories() -> Iterator[None]:
 def create_experiment(
     minimum_clients: int = 2,
     rounds: int = 3,
+    aggregation_strategy: str = "fedavg",
 ) -> dict[str, object]:
     """Create and open an experiment."""
 
@@ -40,6 +41,7 @@ def create_experiment(
             "name": "PrivateMesh Fraud Federation",
             "minimum_clients": minimum_clients,
             "rounds": rounds,
+            "aggregation_strategy": aggregation_strategy,
         },
     )
 
@@ -534,3 +536,115 @@ def test_final_round_completes_experiment() -> None:
     assert experiment_response.status_code == 200
     assert experiment_response.json()["status"] == "completed"
     assert experiment_response.json()["completed_at"] is not None
+
+
+def test_coordinate_median_experiment_uses_median_aggregation() -> None:
+    """The experiment strategy should control round aggregation."""
+
+    experiment = create_experiment(
+        minimum_clients=3,
+        rounds=1,
+        aggregation_strategy="coordinate_median",
+    )
+
+    clients = [
+        register_ready_client(
+            str(experiment["id"]),
+            "median-northstar",
+        ),
+        register_ready_client(
+            str(experiment["id"]),
+            "median-atlas",
+        ),
+        register_ready_client(
+            str(experiment["id"]),
+            "median-outlier",
+        ),
+    ]
+
+    training_round = start_round(str(experiment["id"]))
+
+    payloads = [
+        ([1.0, 10.0, 2.0], 1000),
+        ([2.0, 20.0, 3.0], 1000),
+        ([1000.0, -900.0, 500.0], 1000),
+    ]
+
+    for registered, (weights, sample_count) in zip(
+        clients,
+        payloads,
+        strict=True,
+    ):
+        response = submit_update(
+            str(experiment["id"]),
+            str(training_round["id"]),
+            str(registered["id"]),
+            weights=weights,
+            sample_count=sample_count,
+        )
+        assert response.status_code == 201
+
+    response = client.post(
+        f"/api/v1/experiments/{experiment['id']}/rounds/{training_round['id']}/aggregate"
+    )
+
+    assert response.status_code == 200
+
+    aggregate = response.json()
+
+    assert aggregate["strategy"] == "coordinate_median"
+    assert aggregate["weights"] == pytest.approx([2.0, 10.0, 3.0])
+
+
+def test_trimmed_mean_experiment_removes_extreme_updates() -> None:
+    """Trimmed mean should remove one value from each tail."""
+
+    experiment = create_experiment(
+        minimum_clients=5,
+        rounds=1,
+        aggregation_strategy="trimmed_mean",
+    )
+
+    clients = [
+        register_ready_client(
+            str(experiment["id"]),
+            f"trimmed-{index}",
+        )
+        for index in range(5)
+    ]
+
+    training_round = start_round(str(experiment["id"]))
+
+    updates = [
+        [-100.0, 100.0, 100.0],
+        [1.0, 4.0, 7.0],
+        [2.0, 5.0, 8.0],
+        [3.0, 6.0, 9.0],
+        [500.0, -400.0, -500.0],
+    ]
+
+    for registered, weights in zip(
+        clients,
+        updates,
+        strict=True,
+    ):
+        response = submit_update(
+            str(experiment["id"]),
+            str(training_round["id"]),
+            str(registered["id"]),
+            weights=weights,
+            sample_count=1000,
+        )
+        assert response.status_code == 201
+
+    response = client.post(
+        f"/api/v1/experiments/{experiment['id']}/rounds/{training_round['id']}/aggregate"
+    )
+
+    assert response.status_code == 200
+
+    aggregate = response.json()
+
+    assert aggregate["strategy"] == "trimmed_mean"
+    assert aggregate["weights"] == pytest.approx([2.0, 5.0, 8.0])
+    assert aggregate["total_sample_count"] == 5000

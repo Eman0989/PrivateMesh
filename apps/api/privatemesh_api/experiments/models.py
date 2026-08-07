@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class AggregationStrategy(StrEnum):
@@ -43,6 +43,18 @@ class ExperimentCreate(BaseModel):
     aggregation_strategy: AggregationStrategy = AggregationStrategy.FEDAVG
     model_type: Literal["logistic_regression"] = "logistic_regression"
     dataset_type: Literal["synthetic_fraud"] = "synthetic_fraud"
+
+    @model_validator(mode="after")
+    def validate_aggregation_client_count(
+        self,
+    ) -> "ExperimentCreate":
+        if (
+            self.aggregation_strategy == AggregationStrategy.TRIMMED_MEAN
+            and self.minimum_clients < 3
+        ):
+            raise ValueError("Trimmed mean requires at least 3 clients.")
+
+        return self
 
 
 class Experiment(BaseModel):

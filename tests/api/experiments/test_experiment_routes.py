@@ -134,3 +134,19 @@ def test_invalid_experiment_configuration_is_rejected() -> None:
     )
 
     assert response.status_code == 422
+
+
+def test_trimmed_mean_requires_at_least_three_clients() -> None:
+    """Trimmed mean experiments require enough clients to trim both tails."""
+
+    response = client.post(
+        "/api/v1/experiments",
+        json={
+            "name": "Invalid Trimmed Federation",
+            "minimum_clients": 2,
+            "aggregation_strategy": "trimmed_mean",
+        },
+    )
+
+    assert response.status_code == 422
+    assert "at least 3 clients" in response.text
