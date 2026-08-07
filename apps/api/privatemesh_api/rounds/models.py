@@ -130,7 +130,7 @@ class AggregatedModel(BaseModel):
     experiment_id: UUID
     round_id: UUID
     round_number: int = Field(ge=1)
-    strategy: str = "fedavg"
+    strategy: str
     total_sample_count: int = Field(ge=1)
     contributor_count: int = Field(ge=1)
     weights: tuple[float, ...]

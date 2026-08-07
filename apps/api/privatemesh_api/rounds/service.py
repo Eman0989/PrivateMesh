@@ -240,11 +240,11 @@ class RoundService:
         experiment_id: UUID,
         round_id: UUID,
     ):
-        """Aggregate all accepted updates using FedAvg."""
+        """Aggregate updates using the experiment strategy."""
 
         from datetime import UTC, datetime
 
-        from privatemesh_api.rounds.aggregation import federated_average
+        from privatemesh_api.rounds.aggregation import aggregate_updates
         from privatemesh_api.rounds.models import AggregatedModel
 
         training_round = self.get_round(
@@ -270,12 +270,18 @@ class RoundService:
 
         self._repository.save_round(aggregating_round)
 
-        result = federated_average(updates)
+        experiment = self._experiment_service.get(experiment_id)
+
+        result = aggregate_updates(
+            updates,
+            experiment.aggregation_strategy,
+        )
 
         aggregate = AggregatedModel(
             experiment_id=experiment_id,
             round_id=round_id,
             round_number=training_round.round_number,
+            strategy=experiment.aggregation_strategy.value,
             total_sample_count=result.total_sample_count,
             contributor_count=len(updates),
             weights=result.weights,
@@ -294,8 +300,6 @@ class RoundService:
         )
 
         self._repository.save_round(completed_round)
-
-        experiment = self._experiment_service.get(experiment_id)
 
         if training_round.round_number >= experiment.rounds:
             self._experiment_service.complete_training(experiment_id)

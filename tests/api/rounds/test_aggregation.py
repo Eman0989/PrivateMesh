@@ -128,3 +128,76 @@ def test_fedavg_rejects_mismatched_dimensions() -> None:
         match="same weight dimension",
     ):
         federated_average([first, second])
+
+
+def test_coordinate_median_rejects_outlier_parameters() -> None:
+    """A large outlier should not control the coordinate median."""
+
+    from privatemesh_api.rounds.aggregation import coordinate_median
+
+    updates = [
+        make_update(1000, [1.0, 10.0], 0.1),
+        make_update(1000, [2.0, 20.0], 0.2),
+        make_update(1000, [1000.0, -900.0], 50.0),
+    ]
+
+    result = coordinate_median(updates)
+
+    assert result.weights == pytest.approx((2.0, 10.0))
+    assert result.bias == pytest.approx(0.2)
+    assert result.total_sample_count == 3000
+
+
+def test_coordinate_median_handles_even_client_count() -> None:
+    """Even client counts should use the midpoint of the two middle values."""
+
+    from privatemesh_api.rounds.aggregation import coordinate_median
+
+    updates = [
+        make_update(1000, [1.0], 0.1),
+        make_update(1000, [2.0], 0.2),
+        make_update(1000, [8.0], 0.8),
+        make_update(1000, [100.0], 10.0),
+    ]
+
+    result = coordinate_median(updates)
+
+    assert result.weights == pytest.approx((5.0,))
+    assert result.bias == pytest.approx(0.5)
+
+
+def test_trimmed_mean_removes_extreme_values() -> None:
+    """Trimmed mean should discard one low and one high value per coordinate."""
+
+    from privatemesh_api.rounds.aggregation import trimmed_mean
+
+    updates = [
+        make_update(1000, [-100.0, 100.0], -10.0),
+        make_update(1000, [1.0, 4.0], 0.1),
+        make_update(1000, [2.0, 5.0], 0.2),
+        make_update(1000, [3.0, 6.0], 0.3),
+        make_update(1000, [500.0, -400.0], 20.0),
+    ]
+
+    result = trimmed_mean(updates)
+
+    assert result.weights == pytest.approx((2.0, 5.0))
+    assert result.bias == pytest.approx(0.2)
+    assert result.total_sample_count == 5000
+
+
+def test_trimmed_mean_requires_three_updates() -> None:
+    """The configured trimmed mean needs enough clients to remove both tails."""
+
+    from privatemesh_api.rounds.aggregation import trimmed_mean
+
+    updates = [
+        make_update(1000, [1.0], 0.1),
+        make_update(1000, [2.0], 0.2),
+    ]
+
+    with pytest.raises(
+        ValueError,
+        match="at least three model updates",
+    ):
+        trimmed_mean(updates)
