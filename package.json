@@ -16,6 +16,7 @@
     "lint:api": "./scripts/python -m ruff check .",
     "format:api": "./scripts/python -m ruff format .",
     "format:api:check": "./scripts/python -m ruff format --check .",
-    "check": "npm run lint:web && npm run build:web && npm run lint:api && npm run format:api:check && npm run test:api"
+    "check": "npm run lint:web && npm run build:web && npm run test:web && npm run lint:api && npm run format:api:check && npm run test:api",
+    "test:web": "npm run test --workspace=apps/web"
   }
 }
