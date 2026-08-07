@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from privatemesh_api import __version__
 from privatemesh_api.clients.router import router as clients_router
 from privatemesh_api.experiments.router import router as experiments_router
+from privatemesh_api.rounds.router import router as rounds_router
 
 
 class HealthResponse(BaseModel):
@@ -28,6 +29,7 @@ app = FastAPI(
 
 app.include_router(experiments_router)
 app.include_router(clients_router)
+app.include_router(rounds_router)
 
 
 @app.get("/", tags=["system"])
