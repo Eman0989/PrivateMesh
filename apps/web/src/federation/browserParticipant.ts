@@ -148,6 +148,9 @@ export class BrowserFederationParticipant {
 
   async executeRound(
     round: TrainingRound,
+    options: {
+      shuffle?: boolean
+    } = {},
   ): Promise<ExecuteRoundResult> {
     this.validateRound(round)
 
@@ -170,7 +173,8 @@ export class BrowserFederationParticipant {
           learningRate:
             experiment.learning_rate,
           batchSize: 32,
-          shuffle: true,
+          shuffle:
+            options.shuffle ?? true,
         },
       )
 

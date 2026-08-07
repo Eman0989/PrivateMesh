@@ -43,6 +43,21 @@ export interface Experiment {
   completed_at: string | null
 }
 
+export interface CreateExperimentInput {
+  name: string
+  description?: string | null
+  rounds?: number
+  minimum_clients?: number
+  local_epochs?: number
+  learning_rate?: number
+  aggregation_strategy?:
+    | 'fedavg'
+    | 'coordinate_median'
+    | 'trimmed_mean'
+  model_type?: 'logistic_regression'
+  dataset_type?: 'synthetic_fraud'
+}
+
 export interface RegisterClientInput {
   client_key: string
   display_name: string
@@ -205,6 +220,31 @@ export class PrivateMeshClient {
     )
   }
 
+  createExperiment(
+    input: CreateExperimentInput,
+  ): Promise<Experiment> {
+    return request(
+      this.baseUrl,
+      '/api/v1/experiments',
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+    )
+  }
+
+  startExperiment(
+    experimentId: string,
+  ): Promise<Experiment> {
+    return request(
+      this.baseUrl,
+      `/api/v1/experiments/${experimentId}/start`,
+      {
+        method: 'POST',
+      },
+    )
+  }
+
   getExperiment(
     experimentId: string,
   ): Promise<Experiment> {
@@ -242,6 +282,15 @@ export class PrivateMeshClient {
     )
   }
 
+  listClients(
+    experimentId: string,
+  ): Promise<FederatedClient[]> {
+    return request(
+      this.baseUrl,
+      `/api/v1/experiments/${experimentId}/clients`,
+    )
+  }
+
   getReadiness(
     experimentId: string,
   ): Promise<ClientReadiness> {
@@ -249,6 +298,18 @@ export class PrivateMeshClient {
       this.baseUrl,
       `/api/v1/experiments/${experimentId}` +
         '/clients/readiness',
+    )
+  }
+
+  startRound(
+    experimentId: string,
+  ): Promise<TrainingRound> {
+    return request(
+      this.baseUrl,
+      `/api/v1/experiments/${experimentId}/rounds`,
+      {
+        method: 'POST',
+      },
     )
   }
 
@@ -286,6 +347,20 @@ export class PrivateMeshClient {
       {
         method: 'POST',
         body: JSON.stringify(payload),
+      },
+    )
+  }
+
+  aggregateRound(
+    experimentId: string,
+    roundId: string,
+  ): Promise<AggregatedModel> {
+    return request(
+      this.baseUrl,
+      `/api/v1/experiments/${experimentId}` +
+        `/rounds/${roundId}/aggregate`,
+      {
+        method: 'POST',
       },
     )
   }
