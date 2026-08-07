@@ -141,7 +141,8 @@ jobs:
           npm exec \
             --workspace=apps/web \
             vitest run \
-            src/simulation/multiClientSimulation.integration.test.ts
+            src/simulation/multiClientSimulation.integration.test.ts \
+            src/simulation/attackDefenseComparison.integration.test.ts
 
       - name: Show API log on failure
         if: failure()

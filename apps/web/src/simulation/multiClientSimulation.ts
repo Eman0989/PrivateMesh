@@ -56,6 +56,9 @@ const SIMULATION_BANKS: readonly SimulationBankSpec[] = [
   },
 ];
 
+export type SimulationAggregationStrategy =
+  "fedavg" | "coordinate_median" | "trimmed_mean";
+
 export interface SimulationAttackConfig {
   institution: InstitutionProfileName;
   attack: ModelPoisoningAttack;
@@ -67,6 +70,7 @@ export interface MultiClientSimulationOptions {
   localEpochs?: number;
   learningRate?: number;
   experimentName?: string;
+  aggregationStrategy?: SimulationAggregationStrategy;
   attack?: SimulationAttackConfig;
 }
 
@@ -83,9 +87,12 @@ export interface SimulationClientSummary {
 export interface SimulationRoundSummary {
   roundId: string;
   roundNumber: number;
+  aggregationStrategy: SimulationAggregationStrategy;
   participantCount: number;
   contributorCount: number;
   totalSampleCount: number;
+  weights: number[];
+  bias: number;
   weightedTrainingLoss: number | null;
   weightedTrainingAccuracy: number | null;
 }
@@ -112,13 +119,23 @@ function requireInteger(
 function summarizeAggregate(
   aggregate: AggregatedModel,
   participantCount: number,
+  aggregationStrategy: SimulationAggregationStrategy,
 ): SimulationRoundSummary {
+  if (aggregate.strategy !== aggregationStrategy) {
+    throw new Error(
+      `Expected ${aggregationStrategy} aggregation but received ${aggregate.strategy}.`,
+    );
+  }
+
   return {
     roundId: aggregate.round_id,
     roundNumber: aggregate.round_number,
+    aggregationStrategy,
     participantCount,
     contributorCount: aggregate.contributor_count,
     totalSampleCount: aggregate.total_sample_count,
+    weights: [...aggregate.weights],
+    bias: aggregate.bias,
     weightedTrainingLoss: aggregate.weighted_training_loss,
     weightedTrainingAccuracy: aggregate.weighted_training_accuracy,
   };
@@ -132,6 +149,7 @@ export async function runMultiClientSimulation(
   const datasetSize = options.datasetSize ?? 256;
   const localEpochs = options.localEpochs ?? 1;
   const learningRate = options.learningRate ?? 0.01;
+  const aggregationStrategy = options.aggregationStrategy ?? "fedavg";
   const attackConfig = options.attack;
 
   requireInteger(rounds, "rounds", 1, 1000);
@@ -160,7 +178,7 @@ export async function runMultiClientSimulation(
     minimum_clients: SIMULATION_BANKS.length,
     local_epochs: localEpochs,
     learning_rate: learningRate,
-    aggregation_strategy: "fedavg",
+    aggregation_strategy: aggregationStrategy,
     model_type: "logistic_regression",
     dataset_type: "synthetic_fraud",
   });
@@ -243,7 +261,9 @@ export async function runMultiClientSimulation(
       trainingRound.id,
     );
 
-    roundSummaries.push(summarizeAggregate(aggregate, selected.length));
+    roundSummaries.push(
+      summarizeAggregate(aggregate, selected.length, aggregationStrategy),
+    );
   }
 
   const experiment = await api.getExperiment(createdExperiment.id);
