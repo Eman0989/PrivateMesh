@@ -1,5 +1,6 @@
 """Application service for federated experiments."""
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 from privatemesh_api.experiments.errors import (
@@ -11,27 +12,39 @@ from privatemesh_api.experiments.models import (
     ExperimentCreate,
     ExperimentStatus,
 )
-from privatemesh_api.experiments.repository import InMemoryExperimentRepository
+from privatemesh_api.experiments.repository import (
+    InMemoryExperimentRepository,
+)
 
 
 class ExperimentService:
     """Coordinate experiment creation and lifecycle operations."""
 
-    def __init__(self, repository: InMemoryExperimentRepository) -> None:
+    def __init__(
+        self,
+        repository: InMemoryExperimentRepository,
+    ) -> None:
         self._repository = repository
 
-    def create(self, payload: ExperimentCreate) -> Experiment:
-        """Create and store a new draft experiment."""
+    def create(
+        self,
+        payload: ExperimentCreate,
+    ) -> Experiment:
+        """Create a draft experiment."""
 
         experiment = Experiment.from_create(payload)
+
         return self._repository.create(experiment)
 
     def list_all(self) -> list[Experiment]:
-        """Return all stored experiments."""
+        """Return all experiments."""
 
         return self._repository.list_all()
 
-    def get(self, experiment_id: UUID) -> Experiment:
+    def get(
+        self,
+        experiment_id: UUID,
+    ) -> Experiment:
         """Return an experiment or raise a domain error."""
 
         experiment = self._repository.get(experiment_id)
@@ -41,7 +54,10 @@ class ExperimentService:
 
         return experiment
 
-    def start(self, experiment_id: UUID) -> Experiment:
+    def start(
+        self,
+        experiment_id: UUID,
+    ) -> Experiment:
         """Open a draft experiment for client registration."""
 
         experiment = self.get(experiment_id)
@@ -51,10 +67,52 @@ class ExperimentService:
                 f"Only draft experiments can be started. Current status: {experiment.status}."
             )
 
-        updated_experiment = experiment.model_copy(
+        updated = experiment.model_copy(
             update={
                 "status": ExperimentStatus.WAITING_FOR_CLIENTS,
             }
         )
 
-        return self._repository.save(updated_experiment)
+        return self._repository.save(updated)
+
+    def begin_training(
+        self,
+        experiment_id: UUID,
+    ) -> Experiment:
+        """Move registration into active federated training."""
+
+        experiment = self.get(experiment_id)
+
+        if experiment.status != ExperimentStatus.WAITING_FOR_CLIENTS:
+            raise ExperimentStateError(
+                "Training can only begin while the experiment is waiting for clients."
+            )
+
+        updated = experiment.model_copy(
+            update={
+                "status": ExperimentStatus.RUNNING,
+                "started_at": datetime.now(UTC),
+            }
+        )
+
+        return self._repository.save(updated)
+
+    def complete_training(
+        self,
+        experiment_id: UUID,
+    ) -> Experiment:
+        """Mark a running experiment as completed."""
+
+        experiment = self.get(experiment_id)
+
+        if experiment.status != ExperimentStatus.RUNNING:
+            raise ExperimentStateError("Only running experiments can be completed.")
+
+        updated = experiment.model_copy(
+            update={
+                "status": ExperimentStatus.COMPLETED,
+                "completed_at": datetime.now(UTC),
+            }
+        )
+
+        return self._repository.save(updated)

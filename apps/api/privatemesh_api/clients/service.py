@@ -128,3 +128,77 @@ class ClientService:
             minimum_clients=experiment.minimum_clients,
             minimum_reached=ready_clients >= experiment.minimum_clients,
         )
+
+    def mark_training(
+        self,
+        experiment_id: UUID,
+        client_id: UUID,
+    ) -> FederatedClient:
+        """Move a ready client into local training."""
+
+        client = self.get(experiment_id, client_id)
+
+        if client.status != ClientStatus.READY:
+            raise ClientStateError(
+                f"Only ready clients can begin training. Current status: {client.status}."
+            )
+
+        updated_client = client.model_copy(
+            update={
+                "status": ClientStatus.TRAINING,
+                "last_seen_at": datetime.now(UTC),
+            }
+        )
+
+        return self._repository.save(updated_client)
+
+    def mark_submitted(
+        self,
+        experiment_id: UUID,
+        client_id: UUID,
+    ) -> FederatedClient:
+        """Mark a training client as having submitted its update."""
+
+        client = self.get(experiment_id, client_id)
+
+        if client.status != ClientStatus.TRAINING:
+            raise ClientStateError(
+                f"Only training clients can submit a model update. Current status: {client.status}."
+            )
+
+        updated_client = client.model_copy(
+            update={
+                "status": ClientStatus.SUBMITTED,
+                "last_seen_at": datetime.now(UTC),
+            }
+        )
+
+        return self._repository.save(updated_client)
+
+    def prepare_next_round(
+        self,
+        experiment_id: UUID,
+        client_id: UUID,
+    ) -> FederatedClient:
+        """Return a submitted client to ready status."""
+
+        client = self.get(experiment_id, client_id)
+
+        if client.status != ClientStatus.SUBMITTED:
+            raise ClientStateError(
+                "Only clients that submitted an update can "
+                "prepare for the next round. "
+                f"Current status: {client.status}."
+            )
+
+        now = datetime.now(UTC)
+
+        updated_client = client.model_copy(
+            update={
+                "status": ClientStatus.READY,
+                "ready_at": now,
+                "last_seen_at": now,
+            }
+        )
+
+        return self._repository.save(updated_client)
