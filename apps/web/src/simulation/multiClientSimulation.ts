@@ -64,6 +64,81 @@ export interface SimulationAttackConfig {
   attack: ModelPoisoningAttack;
 }
 
+export type FederationProgressEvent =
+  | {
+      type: "experiment_created";
+      experimentId: string;
+      totalRounds: number;
+      institutions: InstitutionProfileName[];
+      aggregationStrategy: SimulationAggregationStrategy;
+    }
+  | {
+      type: "client_ready";
+      experimentId: string;
+      clientId: string;
+      institution: InstitutionProfileName;
+    }
+  | {
+      type: "round_started";
+      experimentId: string;
+      roundId: string;
+      roundNumber: number;
+      totalRounds: number;
+      institutions: InstitutionProfileName[];
+    }
+  | {
+      type: "client_training";
+      experimentId: string;
+      roundId: string;
+      roundNumber: number;
+      clientId: string;
+      institution: InstitutionProfileName;
+      role: ParticipantRole;
+    }
+  | {
+      type: "client_attacked";
+      experimentId: string;
+      roundId: string;
+      roundNumber: number;
+      clientId: string;
+      institution: InstitutionProfileName;
+      attackType: ModelPoisoningAttack["type"];
+    }
+  | {
+      type: "client_submitted";
+      experimentId: string;
+      roundId: string;
+      roundNumber: number;
+      clientId: string;
+      institution: InstitutionProfileName;
+      role: ParticipantRole;
+    }
+  | {
+      type: "aggregation_started";
+      experimentId: string;
+      roundId: string;
+      roundNumber: number;
+      aggregationStrategy: SimulationAggregationStrategy;
+    }
+  | {
+      type: "round_completed";
+      experimentId: string;
+      roundId: string;
+      roundNumber: number;
+      aggregationStrategy: SimulationAggregationStrategy;
+      weightedTrainingLoss: number | null;
+      weightedTrainingAccuracy: number | null;
+    }
+  | {
+      type: "experiment_completed";
+      experimentId: string;
+      totalRounds: number;
+    };
+
+export type FederationProgressListener = (
+  event: FederationProgressEvent,
+) => void | Promise<void>;
+
 export interface MultiClientSimulationOptions {
   rounds?: number;
   datasetSize?: number;
@@ -73,6 +148,7 @@ export interface MultiClientSimulationOptions {
   aggregationStrategy?: SimulationAggregationStrategy;
   institutions?: readonly InstitutionProfileName[];
   attack?: SimulationAttackConfig;
+  onProgress?: FederationProgressListener;
 }
 
 export interface SimulationClientSummary {
@@ -102,6 +178,15 @@ export interface MultiClientSimulationResult {
   experiment: Experiment;
   clients: SimulationClientSummary[];
   rounds: SimulationRoundSummary[];
+}
+
+async function emitProgress(
+  listener: FederationProgressListener | undefined,
+  event: FederationProgressEvent,
+): Promise<void> {
+  if (listener) {
+    await listener(event);
+  }
 }
 
 function requireInteger(
@@ -187,6 +272,7 @@ export async function runMultiClientSimulation(
   const learningRate = options.learningRate ?? 0.01;
   const aggregationStrategy = options.aggregationStrategy ?? "fedavg";
   const attackConfig = options.attack;
+  const onProgress = options.onProgress;
 
   const selectedBanks = resolveSimulationBanks(options.institutions);
 
@@ -223,6 +309,14 @@ export async function runMultiClientSimulation(
     dataset_type: "synthetic_fraud",
   });
 
+  await emitProgress(onProgress, {
+    type: "experiment_created",
+    experimentId: createdExperiment.id,
+    totalRounds: rounds,
+    institutions: selectedBanks.map(({ institution }) => institution),
+    aggregationStrategy,
+  });
+
   await api.startExperiment(createdExperiment.id);
 
   const enrollments = [];
@@ -250,6 +344,13 @@ export async function runMultiClientSimulation(
       dataset,
       enrollment,
     });
+
+    await emitProgress(onProgress, {
+      type: "client_ready",
+      experimentId: createdExperiment.id,
+      clientId: enrollment.client.id,
+      institution: bank.institution,
+    });
   }
 
   const readiness = await api.getReadiness(createdExperiment.id);
@@ -272,6 +373,15 @@ export async function runMultiClientSimulation(
       trainingRound.participant_client_ids.includes(enrollment.client.id),
     );
 
+    await emitProgress(onProgress, {
+      type: "round_started",
+      experimentId: createdExperiment.id,
+      roundId: trainingRound.id,
+      roundNumber: trainingRound.round_number,
+      totalRounds: rounds,
+      institutions: selected.map(({ bank }) => bank.institution),
+    });
+
     if (selected.length !== trainingRound.expected_updates) {
       throw new Error(
         "Simulation could not resolve every " + "selected round participant.",
@@ -279,7 +389,21 @@ export async function runMultiClientSimulation(
     }
 
     for (const { bank, enrollment } of selected) {
-      if (attackConfig?.institution === bank.institution) {
+      const malicious = attackConfig?.institution === bank.institution;
+
+      const role: ParticipantRole = malicious ? "malicious" : "honest";
+
+      await emitProgress(onProgress, {
+        type: "client_training",
+        experimentId: createdExperiment.id,
+        roundId: trainingRound.id,
+        roundNumber: trainingRound.round_number,
+        clientId: enrollment.client.id,
+        institution: bank.institution,
+        role,
+      });
+
+      if (malicious && attackConfig) {
         await enrollment.participant.executeRound(trainingRound, {
           shuffle: false,
           attackProfile: {
@@ -288,25 +412,71 @@ export async function runMultiClientSimulation(
           },
         });
 
-        continue;
+        await emitProgress(onProgress, {
+          type: "client_attacked",
+          experimentId: createdExperiment.id,
+          roundId: trainingRound.id,
+          roundNumber: trainingRound.round_number,
+          clientId: enrollment.client.id,
+          institution: bank.institution,
+          attackType: attackConfig.attack.type,
+        });
+      } else {
+        await enrollment.participant.executeRound(trainingRound, {
+          shuffle: false,
+        });
       }
 
-      await enrollment.participant.executeRound(trainingRound, {
-        shuffle: false,
+      await emitProgress(onProgress, {
+        type: "client_submitted",
+        experimentId: createdExperiment.id,
+        roundId: trainingRound.id,
+        roundNumber: trainingRound.round_number,
+        clientId: enrollment.client.id,
+        institution: bank.institution,
+        role,
       });
     }
+
+    await emitProgress(onProgress, {
+      type: "aggregation_started",
+      experimentId: createdExperiment.id,
+      roundId: trainingRound.id,
+      roundNumber: trainingRound.round_number,
+      aggregationStrategy,
+    });
 
     const aggregate = await api.aggregateRound(
       createdExperiment.id,
       trainingRound.id,
     );
 
-    roundSummaries.push(
-      summarizeAggregate(aggregate, selected.length, aggregationStrategy),
+    const roundSummary = summarizeAggregate(
+      aggregate,
+      selected.length,
+      aggregationStrategy,
     );
+
+    roundSummaries.push(roundSummary);
+
+    await emitProgress(onProgress, {
+      type: "round_completed",
+      experimentId: createdExperiment.id,
+      roundId: trainingRound.id,
+      roundNumber: trainingRound.round_number,
+      aggregationStrategy,
+      weightedTrainingLoss: roundSummary.weightedTrainingLoss,
+      weightedTrainingAccuracy: roundSummary.weightedTrainingAccuracy,
+    });
   }
 
   const experiment = await api.getExperiment(createdExperiment.id);
+
+  await emitProgress(onProgress, {
+    type: "experiment_completed",
+    experimentId: createdExperiment.id,
+    totalRounds: rounds,
+  });
 
   return {
     experiment,
