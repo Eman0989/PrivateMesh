@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import PrivateMeshSplash from "./components/splash/PrivateMeshSplash";
+import ExperimentCreation from "./components/experiments/ExperimentCreation";
 
 import "./App.css";
 
@@ -167,9 +168,14 @@ function DefenseRow({ result }: { result: DefenseResult }) {
 
 function App() {
   const [showSplash, setShowSplash] = useState(true);
+  const [view, setView] = useState<"overview" | "experiment">("overview");
 
   if (showSplash) {
     return <PrivateMeshSplash onComplete={() => setShowSplash(false)} />;
+  }
+
+  if (view === "experiment") {
+    return <ExperimentCreation onBack={() => setView("overview")} />;
   }
 
   return (
@@ -190,7 +196,11 @@ function App() {
             Overview
           </button>
 
-          <button className="nav-item" type="button">
+          <button
+            className="nav-item"
+            type="button"
+            onClick={() => setView("experiment")}
+          >
             <span className="nav-glyph">02</span>
             Experiments
           </button>
@@ -236,7 +246,11 @@ function App() {
               Lab online
             </span>
 
-            <button className="run-button" type="button">
+            <button
+              className="run-button"
+              type="button"
+              onClick={() => setView("experiment")}
+            >
               Run experiment
             </button>
           </div>

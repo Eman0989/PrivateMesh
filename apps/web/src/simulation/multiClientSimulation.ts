@@ -17,7 +17,7 @@ import { generateFraudDataset } from "../ml/fraudDataset";
 
 import type { InstitutionProfileName } from "../ml/types";
 
-interface SimulationBankSpec {
+export interface SimulationBankSpec {
   institution: InstitutionProfileName;
   clientKey: string;
   displayName: string;
@@ -25,7 +25,7 @@ interface SimulationBankSpec {
   seed: number;
 }
 
-const SIMULATION_BANKS: readonly SimulationBankSpec[] = [
+export const SIMULATION_BANKS: readonly SimulationBankSpec[] = [
   {
     institution: "northstar",
     clientKey: "northstar-browser",
