@@ -71,6 +71,7 @@ export interface MultiClientSimulationOptions {
   learningRate?: number;
   experimentName?: string;
   aggregationStrategy?: SimulationAggregationStrategy;
+  institutions?: readonly InstitutionProfileName[];
   attack?: SimulationAttackConfig;
 }
 
@@ -116,6 +117,41 @@ function requireInteger(
   }
 }
 
+function resolveSimulationBanks(
+  institutions: readonly InstitutionProfileName[] | undefined,
+): readonly SimulationBankSpec[] {
+  if (institutions === undefined) {
+    return SIMULATION_BANKS;
+  }
+
+  const uniqueInstitutions = new Set(institutions);
+
+  if (uniqueInstitutions.size !== institutions.length) {
+    throw new Error("Simulation institutions must be unique.");
+  }
+
+  if (
+    institutions.length < 2 ||
+    institutions.length > SIMULATION_BANKS.length
+  ) {
+    throw new Error(
+      `Simulation requires between 2 and ${SIMULATION_BANKS.length} institutions.`,
+    );
+  }
+
+  return institutions.map((institution) => {
+    const bank = SIMULATION_BANKS.find(
+      (candidate) => candidate.institution === institution,
+    );
+
+    if (!bank) {
+      throw new Error(`Unknown simulation institution: ${institution}.`);
+    }
+
+    return bank;
+  });
+}
+
 function summarizeAggregate(
   aggregate: AggregatedModel,
   participantCount: number,
@@ -152,6 +188,8 @@ export async function runMultiClientSimulation(
   const aggregationStrategy = options.aggregationStrategy ?? "fedavg";
   const attackConfig = options.attack;
 
+  const selectedBanks = resolveSimulationBanks(options.institutions);
+
   requireInteger(rounds, "rounds", 1, 1000);
 
   requireInteger(datasetSize, "datasetSize", 1, 100_000_000);
@@ -164,18 +202,20 @@ export async function runMultiClientSimulation(
 
   if (
     attackConfig &&
-    !SIMULATION_BANKS.some(
+    !selectedBanks.some(
       ({ institution }) => institution === attackConfig.institution,
     )
   ) {
-    throw new Error("Attack institution is not part of the simulation.");
+    throw new Error(
+      "Attack institution is not part of the selected simulation.",
+    );
   }
 
   const createdExperiment = await api.createExperiment({
     name: options.experimentName ?? "Four-bank fraud federation",
     description: "Multi-client browser federation simulation",
     rounds,
-    minimum_clients: SIMULATION_BANKS.length,
+    minimum_clients: selectedBanks.length,
     local_epochs: localEpochs,
     learning_rate: learningRate,
     aggregation_strategy: aggregationStrategy,
@@ -187,7 +227,7 @@ export async function runMultiClientSimulation(
 
   const enrollments = [];
 
-  for (const bank of SIMULATION_BANKS) {
+  for (const bank of selectedBanks) {
     const dataset = generateFraudDataset({
       institution: bank.institution,
       size: datasetSize,
@@ -216,7 +256,7 @@ export async function runMultiClientSimulation(
 
   if (
     !readiness.minimum_reached ||
-    readiness.ready_clients < SIMULATION_BANKS.length
+    readiness.ready_clients < selectedBanks.length
   ) {
     throw new Error(
       "All simulation clients must be ready " + "before training begins.",

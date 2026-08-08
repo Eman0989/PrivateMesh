@@ -293,6 +293,57 @@ describe("multi-client simulation", () => {
     }
   });
 
+  it("rejects fewer than two selected institutions before API work", async () => {
+    const api = {
+      createExperiment: vi.fn(),
+    } as unknown as PrivateMeshClient;
+
+    await expect(
+      runMultiClientSimulation(api, {
+        institutions: ["northstar"],
+      }),
+    ).rejects.toThrow("Simulation requires between 2 and 4 institutions.");
+
+    expect(api.createExperiment).not.toHaveBeenCalled();
+  });
+
+  it("rejects duplicate selected institutions before API work", async () => {
+    const api = {
+      createExperiment: vi.fn(),
+    } as unknown as PrivateMeshClient;
+
+    await expect(
+      runMultiClientSimulation(api, {
+        institutions: ["northstar", "northstar"],
+      }),
+    ).rejects.toThrow("Simulation institutions must be unique.");
+
+    expect(api.createExperiment).not.toHaveBeenCalled();
+  });
+
+  it("rejects an attacker that is not in the selected federation", async () => {
+    const api = {
+      createExperiment: vi.fn(),
+    } as unknown as PrivateMeshClient;
+
+    await expect(
+      runMultiClientSimulation(api, {
+        institutions: ["northstar", "atlas", "meridian"],
+        attack: {
+          institution: "nova",
+          attack: {
+            type: "scale",
+            factor: 20,
+          },
+        },
+      }),
+    ).rejects.toThrow(
+      "Attack institution is not part of the selected simulation.",
+    );
+
+    expect(api.createExperiment).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid simulation settings before API work", async () => {
     const api = {
       createExperiment: vi.fn(),
