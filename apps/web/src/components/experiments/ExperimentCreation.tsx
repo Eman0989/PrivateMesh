@@ -3,9 +3,8 @@ import { type FormEvent, useMemo, useState } from "react";
 import type { InstitutionProfileName } from "../../ml/types";
 
 import {
-  runMultiClientSimulation,
   SIMULATION_BANKS,
-  type MultiClientSimulationResult,
+  type MultiClientSimulationOptions,
   type SimulationAggregationStrategy,
 } from "../../simulation/multiClientSimulation";
 
@@ -15,6 +14,7 @@ type AttackType = "none" | "scale" | "sign_flip";
 
 interface ExperimentCreationProps {
   onBack: () => void;
+  onLaunch: (options: MultiClientSimulationOptions) => void;
 }
 
 const aggregationOptions: Array<{
@@ -50,7 +50,7 @@ function ShieldMark() {
   );
 }
 
-function ExperimentCreation({ onBack }: ExperimentCreationProps) {
+function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
   const [name, setName] = useState("Four-bank fraud federation");
 
   const [selectedInstitutions, setSelectedInstitutions] = useState<
@@ -74,16 +74,6 @@ function ExperimentCreation({ onBack }: ExperimentCreationProps) {
 
   const [scaleFactor, setScaleFactor] = useState(20);
 
-  const [runState, setRunState] = useState<
-    "idle" | "running" | "success" | "error"
-  >("idle");
-
-  const [errorMessage, setErrorMessage] = useState("");
-
-  const [result, setResult] = useState<MultiClientSimulationResult | null>(
-    null,
-  );
-
   const selectedSet = useMemo(
     () => new Set(selectedInstitutions),
     [selectedInstitutions],
@@ -102,7 +92,6 @@ function ExperimentCreation({ onBack }: ExperimentCreationProps) {
   const attackEnabled = attackType !== "none";
 
   const launchDisabled =
-    runState === "running" ||
     selectedInstitutions.length < 2 ||
     name.trim().length < 3 ||
     rounds < 1 ||
@@ -133,63 +122,37 @@ function ExperimentCreation({ onBack }: ExperimentCreationProps) {
     });
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (launchDisabled) {
       return;
     }
 
-    setRunState("running");
-    setErrorMessage("");
-    setResult(null);
-
-    try {
-      const simulationResult = await runMultiClientSimulation(undefined, {
-        experimentName: name.trim(),
-
-        institutions: selectedInstitutions,
-
-        rounds,
-
-        datasetSize,
-
-        localEpochs,
-
-        learningRate,
-
-        aggregationStrategy,
-
-        attack:
-          attackType === "none"
-            ? undefined
-            : {
-                institution: attacker,
-
-                attack:
-                  attackType === "scale"
-                    ? {
-                        type: "scale",
-                        factor: scaleFactor,
-                      }
-                    : {
-                        type: "sign_flip",
-                      },
-              },
-      });
-
-      setResult(simulationResult);
-
-      setRunState("success");
-    } catch (error) {
-      setRunState("error");
-
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "The federation could not be started.",
-      );
-    }
+    onLaunch({
+      experimentName: name.trim(),
+      institutions: selectedInstitutions,
+      rounds,
+      datasetSize,
+      localEpochs,
+      learningRate,
+      aggregationStrategy,
+      attack:
+        attackType === "none"
+          ? undefined
+          : {
+              institution: attacker,
+              attack:
+                attackType === "scale"
+                  ? {
+                      type: "scale",
+                      factor: scaleFactor,
+                    }
+                  : {
+                      type: "sign_flip",
+                    },
+            },
+    });
   }
 
   return (
@@ -424,7 +387,7 @@ function ExperimentCreation({ onBack }: ExperimentCreationProps) {
                       type="number"
                       min="0.0001"
                       max="1"
-                      step="0.001"
+                      step="0.0001"
                       value={learningRate}
                       onChange={(event) =>
                         setLearningRate(Number(event.target.value))
@@ -551,7 +514,7 @@ function ExperimentCreation({ onBack }: ExperimentCreationProps) {
                         <input
                           type="number"
                           min="1.01"
-                          step="1"
+                          step="any"
                           value={scaleFactor}
                           onChange={(event) =>
                             setScaleFactor(Number(event.target.value))
@@ -651,33 +614,9 @@ function ExperimentCreation({ onBack }: ExperimentCreationProps) {
                 type="submit"
                 disabled={launchDisabled}
               >
-                {runState === "running"
-                  ? "Running federation…"
-                  : "Start federation"}
-
+                Start federation
                 <span>→</span>
               </button>
-
-              {runState === "error" && (
-                <div className="experiment-run-message experiment-run-error">
-                  <strong>Launch failed</strong>
-
-                  <span>{errorMessage}</span>
-                </div>
-              )}
-
-              {runState === "success" && result && (
-                <div className="experiment-run-message experiment-run-success">
-                  <strong>Federation complete</strong>
-
-                  <span>
-                    {result.clients.length} clients · {result.rounds.length}{" "}
-                    rounds
-                  </span>
-
-                  <small>Experiment {result.experiment.id.slice(0, 8)}</small>
-                </div>
-              )}
             </aside>
           </div>
         </form>
