@@ -1,0 +1,885 @@
+.experiment-dashboard {
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      circle at 74% 8%,
+      rgba(46, 229, 157, 0.07),
+      transparent 30%
+    ),
+    #050908;
+}
+
+.experiment-topbar {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.experiment-back-button {
+  height: 40px;
+  padding: 0 16px;
+
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+
+  color: #8d9c96;
+  background: rgba(7, 13, 11, 0.8);
+
+  font: inherit;
+  font-size: 10px;
+
+  cursor: pointer;
+}
+
+.experiment-back-button:hover {
+  color: #d7f5e8;
+  border-color: rgba(46, 229, 157, 0.3);
+}
+
+.experiment-intro {
+  position: relative;
+
+  margin: 28px 34px 0;
+  padding: 34px 38px;
+
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+
+  gap: 30px;
+
+  overflow: hidden;
+
+  border: 1px solid rgba(46, 229, 157, 0.13);
+  border-radius: 15px;
+
+  background: linear-gradient(
+    125deg,
+    rgba(8, 29, 21, 0.88),
+    rgba(5, 12, 10, 0.8) 55%,
+    rgba(3, 8, 6, 0.95)
+  );
+}
+
+.experiment-intro::after {
+  content: "";
+
+  position: absolute;
+  width: 340px;
+  height: 340px;
+
+  top: -140px;
+  right: -70px;
+
+  border-radius: 50%;
+
+  background: radial-gradient(
+    circle,
+    rgba(46, 229, 157, 0.14),
+    transparent 68%
+  );
+
+  pointer-events: none;
+}
+
+.experiment-intro > div {
+  position: relative;
+  z-index: 1;
+}
+
+.experiment-intro-kicker {
+  color: #65a188;
+
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+
+.experiment-intro h2 {
+  max-width: 700px;
+
+  margin: 14px 0 15px;
+
+  color: #f0f7f4;
+
+  font-size: clamp(34px, 3.5vw, 54px);
+
+  font-weight: 470;
+  line-height: 1.02;
+
+  letter-spacing: -0.052em;
+}
+
+.experiment-intro p {
+  max-width: 620px;
+
+  margin: 0;
+
+  color: #74837d;
+
+  font-size: 11px;
+  line-height: 1.75;
+}
+
+.experiment-intro-status {
+  min-width: 120px;
+
+  padding: 13px 15px;
+
+  border: 1px solid rgba(46, 229, 157, 0.15);
+  border-radius: 9px;
+
+  background: rgba(3, 13, 9, 0.75);
+
+  text-align: right;
+}
+
+.experiment-intro-status span,
+.experiment-intro-status strong {
+  display: block;
+}
+
+.experiment-intro-status span {
+  color: #52645c;
+
+  font-size: 7px;
+  letter-spacing: 0.13em;
+}
+
+.experiment-intro-status strong {
+  margin-top: 5px;
+
+  color: #62eeb1;
+
+  font-size: 11px;
+}
+
+.experiment-form {
+  margin: 22px 34px 60px;
+}
+
+.experiment-layout {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    330px;
+
+  gap: 22px;
+
+  align-items: start;
+}
+
+.experiment-sections {
+  display: grid;
+  gap: 18px;
+}
+
+.experiment-panel,
+.experiment-summary {
+  border: 1px solid rgba(255, 255, 255, 0.07);
+
+  border-radius: 13px;
+
+  background: linear-gradient(
+    180deg,
+    rgba(9, 15, 13, 0.96),
+    rgba(4, 9, 7, 0.96)
+  );
+
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.16);
+}
+
+.experiment-panel {
+  padding: 24px 25px;
+}
+
+.experiment-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+
+  gap: 20px;
+}
+
+.experiment-panel-heading > div > span {
+  display: block;
+
+  color: #527063;
+
+  font-size: 7px;
+  font-weight: 700;
+
+  letter-spacing: 0.15em;
+}
+
+.experiment-panel-heading h3 {
+  margin: 6px 0 0;
+
+  color: #e5efea;
+
+  font-size: 19px;
+  font-weight: 560;
+
+  letter-spacing: -0.025em;
+}
+
+.experiment-count {
+  color: #72b99a;
+
+  font-size: 8px;
+}
+
+.experiment-panel-description {
+  max-width: 670px;
+
+  margin: 13px 0 20px;
+
+  color: #64736d;
+
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.experiment-bank-grid {
+  display: grid;
+
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+
+  gap: 10px;
+}
+
+.experiment-bank-card {
+  position: relative;
+
+  min-height: 142px;
+
+  padding: 15px 14px;
+
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  border-radius: 10px;
+
+  color: inherit;
+  background: rgba(3, 8, 6, 0.76);
+
+  text-align: left;
+
+  cursor: pointer;
+
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.experiment-bank-card:hover {
+  transform: translateY(-2px);
+
+  border-color: rgba(46, 229, 157, 0.2);
+}
+
+.experiment-bank-selected {
+  border-color: rgba(46, 229, 157, 0.3);
+
+  background: linear-gradient(
+    160deg,
+    rgba(9, 31, 22, 0.86),
+    rgba(4, 11, 8, 0.88)
+  );
+}
+
+.experiment-bank-attacker {
+  border-color: rgba(255, 70, 85, 0.35);
+
+  background: linear-gradient(
+    160deg,
+    rgba(42, 8, 13, 0.72),
+    rgba(7, 10, 8, 0.9)
+  );
+}
+
+.experiment-bank-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-bottom: 16px;
+}
+
+.experiment-bank-avatar {
+  width: 29px;
+  height: 29px;
+
+  display: grid;
+  place-items: center;
+
+  border: 1px solid rgba(46, 229, 157, 0.25);
+  border-radius: 7px;
+
+  color: #9df3cd;
+  background: #071b13;
+
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.experiment-bank-check {
+  color: #4cdba2;
+}
+
+.experiment-bank-card > strong,
+.experiment-bank-card > small {
+  display: block;
+}
+
+.experiment-bank-card > strong {
+  color: #d6e5df;
+
+  font-size: 11px;
+}
+
+.experiment-bank-card > small {
+  margin-top: 5px;
+
+  color: #56655f;
+
+  font-size: 8px;
+}
+
+.experiment-bank-threat {
+  display: inline-block;
+
+  margin-top: 13px;
+  padding: 5px 7px;
+
+  border-radius: 5px;
+
+  color: #ff9ba3;
+  background: rgba(255, 70, 85, 0.09);
+
+  font-size: 6px;
+  font-weight: 750;
+
+  letter-spacing: 0.11em;
+}
+
+.experiment-hint {
+  margin-top: 12px;
+
+  color: #46534e;
+
+  font-size: 7px;
+}
+
+.experiment-field-grid {
+  margin-top: 19px;
+
+  display: grid;
+
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  gap: 14px;
+}
+
+.experiment-field {
+  display: grid;
+  gap: 8px;
+}
+
+.experiment-field-wide {
+  grid-column: 1 / -1;
+}
+
+.experiment-field > span {
+  color: #71827a;
+
+  font-size: 9px;
+  font-weight: 620;
+}
+
+.experiment-field input,
+.experiment-field select {
+  width: 100%;
+  height: 45px;
+
+  padding: 0 13px;
+
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: 8px;
+
+  outline: none;
+
+  color: #dce8e3;
+  background: rgba(2, 7, 5, 0.85);
+
+  font: inherit;
+  font-size: 11px;
+}
+
+.experiment-field input:focus,
+.experiment-field select:focus {
+  border-color: rgba(46, 229, 157, 0.38);
+
+  box-shadow: 0 0 0 3px rgba(46, 229, 157, 0.055);
+}
+
+.experiment-field small {
+  color: #47534e;
+
+  font-size: 7px;
+}
+
+.experiment-strategy-list {
+  margin-top: 20px;
+
+  display: grid;
+  gap: 9px;
+}
+
+.experiment-strategy {
+  width: 100%;
+
+  padding: 15px 16px;
+
+  display: flex;
+  align-items: flex-start;
+
+  gap: 13px;
+
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  border-radius: 9px;
+
+  color: inherit;
+  background: rgba(3, 8, 6, 0.7);
+
+  text-align: left;
+
+  cursor: pointer;
+}
+
+.experiment-strategy:hover {
+  border-color: rgba(46, 229, 157, 0.18);
+}
+
+.experiment-strategy-active {
+  border-color: rgba(46, 229, 157, 0.3);
+
+  background: linear-gradient(
+    90deg,
+    rgba(8, 31, 21, 0.76),
+    rgba(4, 10, 7, 0.72)
+  );
+}
+
+.experiment-radio {
+  color: #4ee6a8;
+
+  font-size: 10px;
+}
+
+.experiment-strategy strong {
+  display: block;
+
+  color: #cfe1da;
+
+  font-size: 11px;
+}
+
+.experiment-strategy p {
+  margin: 5px 0 0;
+
+  color: #5c6a65;
+
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.experiment-attack-panel {
+  border-color: rgba(255, 70, 85, 0.11);
+}
+
+.experiment-threat-state {
+  padding: 6px 8px;
+
+  border-radius: 5px;
+
+  color: #65716d;
+  background: rgba(255, 255, 255, 0.035);
+
+  font-size: 7px;
+  font-weight: 750;
+}
+
+.experiment-threat-enabled {
+  color: #ff9ba4;
+
+  background: rgba(255, 70, 85, 0.09);
+}
+
+.experiment-attack-types {
+  margin-top: 20px;
+
+  display: flex;
+  gap: 8px;
+}
+
+.experiment-attack-types button {
+  min-width: 108px;
+  height: 39px;
+
+  padding: 0 13px;
+
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 7px;
+
+  color: #67736f;
+  background: rgba(3, 8, 6, 0.7);
+
+  font: inherit;
+  font-size: 9px;
+
+  cursor: pointer;
+}
+
+.experiment-attack-types button.active {
+  border-color: rgba(46, 229, 157, 0.26);
+
+  color: #a9dfc8;
+  background: rgba(11, 36, 25, 0.72);
+}
+
+.experiment-attack-types button.active.danger {
+  border-color: rgba(255, 70, 85, 0.3);
+
+  color: #ffb1b7;
+
+  background: rgba(49, 7, 13, 0.66);
+}
+
+.experiment-attack-config {
+  margin-top: 15px;
+  padding: 17px;
+
+  display: grid;
+
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  gap: 14px;
+
+  border: 1px solid rgba(255, 70, 85, 0.12);
+  border-radius: 9px;
+
+  background: rgba(32, 5, 9, 0.27);
+}
+
+.experiment-attack-warning {
+  grid-column: 1 / -1;
+
+  display: flex;
+  gap: 10px;
+}
+
+.experiment-attack-warning > span {
+  width: 20px;
+  height: 20px;
+
+  flex: 0 0 20px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 50%;
+
+  color: #ff929a;
+  background: rgba(255, 70, 85, 0.1);
+
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.experiment-attack-warning p {
+  margin: 1px 0 0;
+
+  color: #76575b;
+
+  font-size: 8px;
+  line-height: 1.6;
+}
+
+.experiment-summary {
+  position: sticky;
+  top: 22px;
+
+  padding: 23px;
+}
+
+.experiment-summary-header {
+  padding-bottom: 19px;
+
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.experiment-summary-header span,
+.experiment-summary-header strong {
+  display: block;
+}
+
+.experiment-summary-header span {
+  color: #536a60;
+
+  font-size: 7px;
+  font-weight: 700;
+
+  letter-spacing: 0.15em;
+}
+
+.experiment-summary-header strong {
+  margin-top: 6px;
+
+  color: #d9e7e1;
+
+  font-size: 18px;
+  font-weight: 560;
+}
+
+.experiment-summary-name {
+  margin-top: 18px;
+  padding: 13px 14px;
+
+  border: 1px solid rgba(46, 229, 157, 0.1);
+  border-radius: 8px;
+
+  background: rgba(5, 18, 13, 0.7);
+}
+
+.experiment-summary-name span,
+.experiment-summary-name strong {
+  display: block;
+}
+
+.experiment-summary-name span {
+  color: #4f655b;
+
+  font-size: 6px;
+}
+
+.experiment-summary-name strong {
+  margin-top: 5px;
+
+  overflow: hidden;
+
+  color: #a9d8c4;
+
+  font-size: 10px;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.experiment-summary-list {
+  margin-top: 17px;
+}
+
+.experiment-summary-list > div {
+  min-height: 41px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 18px;
+
+  border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+}
+
+.experiment-summary-list span {
+  color: #5f6d67;
+
+  font-size: 8px;
+}
+
+.experiment-summary-list strong {
+  color: #b4c4bd;
+
+  font-size: 8px;
+
+  text-align: right;
+}
+
+.experiment-summary-list .summary-danger {
+  color: #ff959d;
+}
+
+.experiment-privacy-note {
+  margin-top: 18px;
+  padding: 13px;
+
+  display: flex;
+  gap: 11px;
+
+  border: 1px solid rgba(46, 229, 157, 0.1);
+  border-radius: 8px;
+
+  background: rgba(4, 18, 12, 0.65);
+}
+
+.experiment-lock {
+  color: #5fe7ad;
+
+  font-size: 14px;
+}
+
+.experiment-privacy-note strong {
+  display: block;
+
+  color: #9fc9b7;
+
+  font-size: 9px;
+}
+
+.experiment-privacy-note p {
+  margin: 4px 0 0;
+
+  color: #51645b;
+
+  font-size: 7px;
+  line-height: 1.5;
+}
+
+.experiment-launch {
+  width: 100%;
+  height: 51px;
+
+  margin-top: 18px;
+  padding: 0 16px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  border: 0;
+  border-radius: 9px;
+
+  color: #06130d;
+
+  background: linear-gradient(90deg, #2ee59d, #67f1b8);
+
+  box-shadow: 0 14px 36px rgba(46, 229, 157, 0.17);
+
+  font: inherit;
+  font-size: 10px;
+  font-weight: 790;
+
+  cursor: pointer;
+}
+
+.experiment-launch:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.experiment-launch:disabled {
+  opacity: 0.37;
+  cursor: not-allowed;
+}
+
+.experiment-run-message {
+  margin-top: 12px;
+  padding: 11px 12px;
+
+  border-radius: 7px;
+}
+
+.experiment-run-message strong,
+.experiment-run-message span,
+.experiment-run-message small {
+  display: block;
+}
+
+.experiment-run-message strong {
+  font-size: 9px;
+}
+
+.experiment-run-message span,
+.experiment-run-message small {
+  margin-top: 4px;
+
+  font-size: 7px;
+}
+
+.experiment-run-error {
+  border: 1px solid rgba(255, 70, 85, 0.18);
+
+  color: #ff9ba4;
+  background: rgba(47, 7, 12, 0.4);
+}
+
+.experiment-run-success {
+  border: 1px solid rgba(46, 229, 157, 0.18);
+
+  color: #84e8bd;
+  background: rgba(6, 33, 22, 0.5);
+}
+
+@media (max-width: 1180px) {
+  .experiment-layout {
+    grid-template-columns:
+      minmax(0, 1fr)
+      285px;
+  }
+
+  .experiment-bank-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 950px) {
+  .experiment-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .experiment-summary {
+    position: static;
+  }
+}
+
+@media (max-width: 720px) {
+  .experiment-intro {
+    margin: 18px 18px 0;
+    padding: 25px 22px;
+
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .experiment-form {
+    margin: 18px 18px 40px;
+  }
+
+  .experiment-panel {
+    padding: 20px 18px;
+  }
+
+  .experiment-field-grid,
+  .experiment-attack-config {
+    grid-template-columns: 1fr;
+  }
+
+  .experiment-field-wide,
+  .experiment-attack-warning {
+    grid-column: auto;
+  }
+
+  .experiment-bank-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .experiment-bank-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .experiment-intro-status {
+    display: none;
+  }
+}
