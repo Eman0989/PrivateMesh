@@ -14,7 +14,10 @@ import { BrowserFederationParticipant } from "../federation/browserParticipant";
 
 import type { ExecuteRoundResult } from "../federation/browserParticipant";
 
-import { runMultiClientSimulation } from "./multiClientSimulation";
+import {
+  runMultiClientSimulation,
+  type FederationProgressEvent,
+} from "./multiClientSimulation";
 
 function makeExperiment(status: Experiment["status"]): Experiment {
   return {
@@ -196,11 +199,16 @@ describe("multi-client simulation", () => {
       .spyOn(BrowserFederationParticipant.prototype, "executeRound")
       .mockResolvedValue(fakeExecution);
 
+    const progressEvents: FederationProgressEvent[] = [];
+
     const result = await runMultiClientSimulation(api, {
       rounds: 2,
       datasetSize: 32,
       localEpochs: 1,
       learningRate: 0.01,
+      onProgress: (event) => {
+        progressEvents.push(event);
+      },
       attack: {
         institution: "nova",
         attack: {
@@ -287,6 +295,49 @@ describe("multi-client simulation", () => {
     expect(result.rounds[1].weightedTrainingAccuracy).toBeCloseTo(0.8);
 
     expect(result.experiment.status).toBe("completed");
+
+    expect(progressEvents[0]).toEqual(
+      expect.objectContaining({
+        type: "experiment_created",
+        totalRounds: 2,
+        aggregationStrategy: "fedavg",
+      }),
+    );
+
+    expect(
+      progressEvents.filter(({ type }) => type === "client_ready"),
+    ).toHaveLength(4);
+
+    expect(
+      progressEvents.filter(({ type }) => type === "round_started"),
+    ).toHaveLength(2);
+
+    expect(
+      progressEvents.filter(({ type }) => type === "client_training"),
+    ).toHaveLength(8);
+
+    expect(
+      progressEvents.filter(({ type }) => type === "client_submitted"),
+    ).toHaveLength(8);
+
+    expect(
+      progressEvents.filter(({ type }) => type === "client_attacked"),
+    ).toHaveLength(2);
+
+    expect(
+      progressEvents.filter(({ type }) => type === "aggregation_started"),
+    ).toHaveLength(2);
+
+    expect(
+      progressEvents.filter(({ type }) => type === "round_completed"),
+    ).toHaveLength(2);
+
+    expect(progressEvents[progressEvents.length - 1]).toEqual(
+      expect.objectContaining({
+        type: "experiment_completed",
+        totalRounds: 2,
+      }),
+    );
 
     for (const call of registerClient.mock.calls) {
       expect(call[1]).not.toHaveProperty("transactions");
