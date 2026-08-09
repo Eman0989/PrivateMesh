@@ -7,6 +7,7 @@ import {
   SIMULATION_BANKS,
   type FederationProgressEvent,
   type MultiClientSimulationOptions,
+  type MultiClientSimulationResult,
 } from "../../simulation/multiClientSimulation";
 
 import "./FederationVisualization.css";
@@ -34,6 +35,9 @@ interface FederationVisualizationProps {
   options: MultiClientSimulationOptions;
   onBack: () => void;
   onOverview: () => void;
+  onComplete: (result: MultiClientSimulationResult) => void;
+  onResults: () => void;
+  resultsAvailable: boolean;
 }
 
 const EVENT_DELAY: Record<FederationProgressEvent["type"], number> = {
@@ -179,6 +183,9 @@ function FederationVisualization({
   options,
   onBack,
   onOverview,
+  onComplete,
+  onResults,
+  resultsAvailable,
 }: FederationVisualizationProps) {
   const selectedInstitutions = useMemo(
     () =>
@@ -417,6 +424,8 @@ function FederationVisualization({
         }
 
         setExperimentId(result.experiment.id);
+
+        onComplete(result);
       })
       .catch((error) => {
         if (!activeRef.current) {
@@ -437,7 +446,7 @@ function FederationVisualization({
     return () => {
       activeRef.current = false;
     };
-  }, [options, selectedInstitutions]);
+  }, [options, selectedInstitutions, onComplete]);
 
   const phaseProgress =
     phase === "complete"
@@ -511,13 +520,26 @@ function FederationVisualization({
             <h1>Federation visualization</h1>
           </div>
 
-          <button
-            className="federation-edit-button"
-            type="button"
-            onClick={onBack}
-          >
-            ← Edit configuration
-          </button>
+          <div className="federation-topbar-actions">
+            <button
+              className="federation-edit-button"
+              type="button"
+              onClick={onBack}
+            >
+              ← Edit configuration
+            </button>
+
+            {phase === "complete" ? (
+              <button
+                className="federation-edit-button federation-results-button"
+                type="button"
+                onClick={onResults}
+                disabled={!resultsAvailable}
+              >
+                View results →
+              </button>
+            ) : null}
+          </div>
         </header>
 
         <section className="federation-run-header">
