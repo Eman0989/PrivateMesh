@@ -2,6 +2,8 @@ import { type FormEvent, useMemo, useState } from "react";
 
 import type { InstitutionProfileName } from "../../ml/types";
 
+import { estimateSingleReleaseEpsilon } from "../../privacy/differentialPrivacy";
+
 import {
   SIMULATION_BANKS,
   type MultiClientSimulationOptions,
@@ -74,6 +76,14 @@ function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
 
   const [scaleFactor, setScaleFactor] = useState(20);
 
+  const [privacyEnabled, setPrivacyEnabled] = useState(false);
+
+  const [clippingNorm, setClippingNorm] = useState(1);
+
+  const [noiseMultiplier, setNoiseMultiplier] = useState(0.8);
+
+  const [privacyDelta, setPrivacyDelta] = useState(1e-5);
+
   const selectedSet = useMemo(
     () => new Set(selectedInstitutions),
     [selectedInstitutions],
@@ -91,6 +101,25 @@ function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
 
   const attackEnabled = attackType !== "none";
 
+  const privacySettingsValid =
+    Number.isFinite(clippingNorm) &&
+    clippingNorm > 0 &&
+    Number.isFinite(noiseMultiplier) &&
+    noiseMultiplier >= 0 &&
+    Number.isFinite(privacyDelta) &&
+    privacyDelta > 0 &&
+    privacyDelta < 1;
+
+  const privacyEpsilon =
+    privacyEnabled && privacySettingsValid
+      ? estimateSingleReleaseEpsilon({
+          enabled: true,
+          clippingNorm,
+          noiseMultiplier,
+          delta: privacyDelta,
+        })
+      : null;
+
   const launchDisabled =
     selectedInstitutions.length < 2 ||
     name.trim().length < 3 ||
@@ -98,6 +127,7 @@ function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
     localEpochs < 1 ||
     learningRate <= 0 ||
     learningRate > 1 ||
+    (privacyEnabled && !privacySettingsValid) ||
     (attackType === "scale" && scaleFactor <= 1);
 
   function toggleInstitution(institution: InstitutionProfileName) {
@@ -137,6 +167,14 @@ function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
       localEpochs,
       learningRate,
       aggregationStrategy,
+      privacy: privacyEnabled
+        ? {
+            enabled: true,
+            clippingNorm,
+            noiseMultiplier,
+            delta: privacyDelta,
+          }
+        : undefined,
       attack:
         attackType === "none"
           ? undefined
@@ -436,10 +474,142 @@ function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
                 </div>
               </section>
 
+              <section
+                className={[
+                  "experiment-panel",
+                  "experiment-dp-panel",
+                  privacyEnabled ? "experiment-dp-enabled" : "",
+                ].join(" ")}
+              >
+                <div className="experiment-panel-heading">
+                  <div>
+                    <span>04 / PRIVACY</span>
+
+                    <h3>Differential privacy</h3>
+                  </div>
+
+                  <span
+                    className={[
+                      "experiment-privacy-state",
+                      privacyEnabled ? "experiment-privacy-enabled" : "",
+                    ].join(" ")}
+                  >
+                    {privacyEnabled ? "ENABLED" : "OFF"}
+                  </span>
+                </div>
+
+                <p className="experiment-panel-description">
+                  Clip each local model delta and add Gaussian noise before the
+                  update leaves the browser.
+                </p>
+
+                <div className="experiment-privacy-toggle">
+                  <div>
+                    <strong>Protect submitted updates</strong>
+
+                    <p>
+                      Raw records remain local as before. Privacy noise is
+                      applied only to trained model parameters.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-pressed={privacyEnabled}
+                    className={privacyEnabled ? "active" : ""}
+                    onClick={() => setPrivacyEnabled((current) => !current)}
+                  >
+                    {privacyEnabled ? "ON" : "OFF"}
+                  </button>
+                </div>
+
+                {privacyEnabled && (
+                  <div className="experiment-privacy-config">
+                    <div className="experiment-privacy-fields">
+                      <label className="experiment-field">
+                        <span>Clipping norm</span>
+
+                        <input
+                          type="number"
+                          min="0.0001"
+                          step="any"
+                          value={clippingNorm}
+                          onChange={(event) =>
+                            setClippingNorm(Number(event.target.value))
+                          }
+                        />
+
+                        <small>Maximum L2 norm of the local model delta.</small>
+                      </label>
+
+                      <label className="experiment-field">
+                        <span>Noise multiplier</span>
+
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={noiseMultiplier}
+                          onChange={(event) =>
+                            setNoiseMultiplier(Number(event.target.value))
+                          }
+                        />
+
+                        <small>
+                          Gaussian noise relative to the clipping norm.
+                        </small>
+                      </label>
+
+                      <label className="experiment-field">
+                        <span>Delta</span>
+
+                        <input
+                          type="number"
+                          min="0.000000001"
+                          max="0.999999999"
+                          step="any"
+                          value={privacyDelta}
+                          onChange={(event) =>
+                            setPrivacyDelta(Number(event.target.value))
+                          }
+                        />
+
+                        <small>Failure probability used by the estimate.</small>
+                      </label>
+                    </div>
+
+                    <div className="experiment-privacy-estimate">
+                      <div>
+                        <span>ε / RELEASE</span>
+
+                        <strong>
+                          {privacyEpsilon === null
+                            ? noiseMultiplier === 0
+                              ? "No estimate"
+                              : "—"
+                            : privacyEpsilon.toFixed(2)}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span>δ</span>
+
+                        <strong>{privacyDelta}</strong>
+                      </div>
+
+                      <p>
+                        Educational single-release Gaussian estimate. This is
+                        not a multi-round production privacy accountant.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </section>
+
               <section className="experiment-panel experiment-attack-panel">
                 <div className="experiment-panel-heading">
                   <div>
-                    <span>04 / ADVERSARIAL LAB</span>
+                    <span>05 / ADVERSARIAL LAB</span>
 
                     <h3>Model poisoning</h3>
                   </div>
@@ -584,6 +754,14 @@ function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
                   <span>Aggregation</span>
 
                   <strong>{aggregationStrategy}</strong>
+                </div>
+
+                <div>
+                  <span>Differential privacy</span>
+
+                  <strong className={privacyEnabled ? "summary-privacy" : ""}>
+                    {privacyEnabled ? "Enabled" : "Disabled"}
+                  </strong>
                 </div>
 
                 <div>
