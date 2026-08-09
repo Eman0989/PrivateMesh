@@ -1,3 +1,12 @@
+import { useState } from "react";
+
+import { PrivateMeshClient } from "../../api/privateMeshClient";
+
+import {
+  runAttackDefenseComparison,
+  type AttackDefenseComparisonResult,
+} from "../../simulation/attackDefenseComparison";
+
 import type {
   MultiClientSimulationOptions,
   MultiClientSimulationResult,
@@ -197,6 +206,15 @@ export default function ResultsDashboard({
   onOverview,
   onNewExperiment,
 }: ResultsDashboardProps) {
+  const [comparison, setComparison] =
+    useState<AttackDefenseComparisonResult | null>(null);
+
+  const [comparisonState, setComparisonState] = useState<
+    "idle" | "running" | "error"
+  >("idle");
+
+  const [comparisonError, setComparisonError] = useState("");
+
   const finalRound = result.rounds[result.rounds.length - 1] ?? null;
 
   const strategy =
@@ -231,6 +249,40 @@ export default function ResultsDashboard({
 
   const recordsPerClient =
     options.datasetSize ?? result.clients[0]?.datasetSize ?? 0;
+
+  const runComparison = async (): Promise<void> => {
+    if (!options.attack || comparisonState === "running") {
+      return;
+    }
+
+    setComparisonState("running");
+    setComparisonError("");
+
+    try {
+      const api = new PrivateMeshClient();
+
+      const nextComparison = await runAttackDefenseComparison(api, {
+        rounds: options.rounds,
+        datasetSize: options.datasetSize,
+        localEpochs: options.localEpochs,
+        learningRate: options.learningRate,
+        institutions: options.institutions,
+        attack: options.attack,
+        experimentNamePrefix: `${result.experiment.name} comparison`,
+      });
+
+      setComparison(nextComparison);
+      setComparisonState("idle");
+    } catch (error) {
+      setComparisonState("error");
+
+      setComparisonError(
+        error instanceof Error
+          ? error.message
+          : "The comparison could not be completed.",
+      );
+    }
+  };
 
   return (
     <div className="app-shell">
@@ -549,6 +601,119 @@ export default function ResultsDashboard({
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section className="results-comparison-panel">
+          <div className="results-comparison-heading">
+            <div>
+              <span>ATTACK / DEFENSE COMPARISON</span>
+              <h3>Aggregation resilience</h3>
+
+              <p>
+                Compare each aggregation strategy against a clean baseline using
+                the same federation configuration and attack profile.
+              </p>
+            </div>
+
+            {options.attack ? (
+              <button
+                className="results-primary-button"
+                type="button"
+                onClick={() => void runComparison()}
+                disabled={comparisonState === "running"}
+              >
+                {comparisonState === "running"
+                  ? "Running comparison…"
+                  : comparison
+                    ? "Run again"
+                    : "Run comparison"}
+              </button>
+            ) : null}
+          </div>
+
+          {!options.attack ? (
+            <div className="results-comparison-empty">
+              This experiment did not include a poisoning attack. Start an
+              attacked experiment to measure defense resilience.
+            </div>
+          ) : comparisonState === "error" ? (
+            <div className="results-comparison-error">{comparisonError}</div>
+          ) : comparison ? (
+            <div className="results-comparison-table-wrap">
+              <table className="results-table results-comparison-table">
+                <thead>
+                  <tr>
+                    <th>Strategy</th>
+                    <th>Clean accuracy</th>
+                    <th>Attacked accuracy</th>
+                    <th>Clean loss</th>
+                    <th>Attacked loss</th>
+                    <th>L2 drift</th>
+                    <th>Drift reduction</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {comparison.strategies.map((strategy) => (
+                    <tr key={strategy.strategy}>
+                      <td>
+                        <strong>{strategyLabel(strategy.strategy)}</strong>
+                      </td>
+
+                      <td>
+                        {formatPercent(
+                          strategy.cleanFinalRound.weightedTrainingAccuracy,
+                        )}
+                      </td>
+
+                      <td>
+                        {formatPercent(
+                          strategy.attackedFinalRound.weightedTrainingAccuracy,
+                        )}
+                      </td>
+
+                      <td>
+                        {formatLoss(
+                          strategy.cleanFinalRound.weightedTrainingLoss,
+                        )}
+                      </td>
+
+                      <td>
+                        {formatLoss(
+                          strategy.attackedFinalRound.weightedTrainingLoss,
+                        )}
+                      </td>
+
+                      <td>
+                        {strategy.parameterDivergence.l2Distance.toFixed(4)}
+                      </td>
+
+                      <td
+                        className={
+                          strategy.strategy === "fedavg"
+                            ? undefined
+                            : "results-table-positive"
+                        }
+                      >
+                        {strategy.driftReductionVsFedAvgPercent === null
+                          ? "—"
+                          : strategy.strategy === "fedavg"
+                            ? "Baseline"
+                            : `${strategy.driftReductionVsFedAvgPercent.toFixed(
+                                1,
+                              )}%`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="results-comparison-empty">
+              Run the comparison to execute clean and attacked federations
+              across FedAvg, Coordinate Median, and Trimmed Mean.
+            </div>
+          )}
         </section>
 
         <section className="results-privacy-note">

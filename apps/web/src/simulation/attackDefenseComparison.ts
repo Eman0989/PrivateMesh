@@ -1,4 +1,5 @@
 import type { PrivateMeshClient } from "../api/privateMeshClient";
+import type { InstitutionProfileName } from "../ml/types";
 
 import type {
   SimulationAggregationStrategy,
@@ -20,6 +21,7 @@ export interface AttackDefenseComparisonOptions {
   localEpochs?: number;
   learningRate?: number;
   attack?: SimulationAttackConfig;
+  institutions?: readonly InstitutionProfileName[];
   experimentNamePrefix?: string;
 }
 
@@ -106,6 +108,7 @@ export async function runAttackDefenseComparison(
       localEpochs: options.localEpochs ?? 1,
       learningRate: options.learningRate ?? 0.01,
       aggregationStrategy: strategy,
+      institutions: options.institutions,
     };
 
     const clean = await runMultiClientSimulation(api, {
