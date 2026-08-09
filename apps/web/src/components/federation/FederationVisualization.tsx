@@ -40,6 +40,39 @@ interface FederationVisualizationProps {
   resultsAvailable: boolean;
 }
 
+type ServerLifecycleEventType =
+  | "experiment_created"
+  | "experiment_started"
+  | "client_registered"
+  | "client_ready"
+  | "round_started"
+  | "client_training"
+  | "client_submitted"
+  | "aggregation_started"
+  | "round_completed"
+  | "experiment_completed";
+
+interface ServerExperimentEvent {
+  sequence: number;
+  experiment_id: string;
+  type: ServerLifecycleEventType;
+  data: Record<string, unknown>;
+  created_at: string;
+}
+
+const SERVER_LIFECYCLE_EVENTS: readonly ServerLifecycleEventType[] = [
+  "experiment_created",
+  "experiment_started",
+  "client_registered",
+  "client_ready",
+  "round_started",
+  "client_training",
+  "client_submitted",
+  "aggregation_started",
+  "round_completed",
+  "experiment_completed",
+];
+
 const EVENT_DELAY: Record<FederationProgressEvent["type"], number> = {
   experiment_created: 180,
   client_ready: 90,
@@ -242,16 +275,42 @@ function FederationVisualization({
 
   const feedIdRef = useRef(0);
 
+  const eventSourceRef = useRef<EventSource | null>(null);
+
+  const progressQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+  const clientInstitutionsRef = useRef(
+    new Map<string, InstitutionProfileName>(),
+  );
+
+  const trainingEventsRef = useRef(new Set<string>());
+
+  const trainingWaitersRef = useRef(new Map<string, () => void>());
+
   useEffect(() => {
     activeRef.current = true;
+
+    const closeEventStream = () => {
+      eventSourceRef.current?.close();
+      eventSourceRef.current = null;
+    };
 
     if (startedRef.current) {
       return () => {
         activeRef.current = false;
+        closeEventStream();
       };
     }
 
     startedRef.current = true;
+
+    clientInstitutionsRef.current.clear();
+    trainingEventsRef.current.clear();
+
+    const trainingWaiters = trainingWaitersRef.current;
+
+    trainingWaiters.clear();
+    progressQueueRef.current = Promise.resolve();
 
     function appendFeed(message: string, tone: FeedTone = "normal") {
       if (!activeRef.current) {
@@ -414,9 +473,378 @@ function FederationVisualization({
       await wait(EVENT_DELAY[event.type]);
     }
 
+    function enqueueProgress(event: FederationProgressEvent): Promise<void> {
+      const next = progressQueueRef.current.then(async () => {
+        if (!activeRef.current) {
+          return;
+        }
+
+        await handleProgress(event);
+      });
+
+      progressQueueRef.current = next.catch((error) => {
+        if (!activeRef.current) {
+          return;
+        }
+
+        setPhase("error");
+
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "The live event stream could not be processed.",
+        );
+
+        appendFeed("Live event processing stopped", "danger");
+      });
+
+      return progressQueueRef.current;
+    }
+
+    function resolveInstitution(
+      data: Record<string, unknown>,
+    ): InstitutionProfileName | null {
+      const clientId = typeof data.client_id === "string" ? data.client_id : "";
+
+      if (clientId) {
+        const known = clientInstitutionsRef.current.get(clientId);
+
+        if (known) {
+          return known;
+        }
+      }
+
+      const organization =
+        typeof data.organization === "string" ? data.organization : "";
+
+      const bank = selectedBanks.find(
+        (candidate) => candidate.organization === organization,
+      );
+
+      if (!bank) {
+        return null;
+      }
+
+      if (clientId) {
+        clientInstitutionsRef.current.set(clientId, bank.institution);
+      }
+
+      return bank.institution;
+    }
+
+    function numericValue(value: unknown, fallback: number): number {
+      return typeof value === "number" && Number.isFinite(value)
+        ? value
+        : fallback;
+    }
+
+    function nullableNumericValue(value: unknown): number | null {
+      return typeof value === "number" && Number.isFinite(value) ? value : null;
+    }
+
+    function trainingEventKey(roundId: string, clientId: string): string {
+      return `${roundId}:${clientId}`;
+    }
+
+    function markTrainingEvent(roundId: string, clientId: string) {
+      const key = trainingEventKey(roundId, clientId);
+
+      trainingEventsRef.current.add(key);
+
+      const resolve = trainingWaitersRef.current.get(key);
+
+      if (resolve) {
+        resolve();
+      }
+    }
+
+    function waitForTrainingEvent(
+      roundId: string,
+      clientId: string,
+    ): Promise<void> {
+      const key = trainingEventKey(roundId, clientId);
+
+      if (trainingEventsRef.current.has(key)) {
+        return Promise.resolve();
+      }
+
+      return new Promise((resolve) => {
+        let settled = false;
+
+        const finish = () => {
+          if (settled) {
+            return;
+          }
+
+          settled = true;
+
+          trainingWaitersRef.current.delete(key);
+
+          resolve();
+        };
+
+        trainingWaitersRef.current.set(key, finish);
+
+        window.setTimeout(finish, 1500);
+      });
+    }
+
+    function connectEventStream(nextExperimentId: string) {
+      closeEventStream();
+
+      const source = new EventSource(
+        `/api/v1/experiments/${nextExperimentId}/events`,
+      );
+
+      eventSourceRef.current = source;
+
+      const handleServerMessage: EventListener = (rawEvent) => {
+        const message = rawEvent as MessageEvent<string>;
+
+        let serverEvent: ServerExperimentEvent;
+
+        try {
+          serverEvent = JSON.parse(message.data) as ServerExperimentEvent;
+        } catch {
+          return;
+        }
+
+        if (
+          !serverEvent ||
+          typeof serverEvent !== "object" ||
+          typeof serverEvent.type !== "string" ||
+          !serverEvent.data ||
+          typeof serverEvent.data !== "object"
+        ) {
+          return;
+        }
+
+        const data = serverEvent.data;
+
+        switch (serverEvent.type) {
+          case "experiment_created": {
+            void enqueueProgress({
+              type: "experiment_created",
+              experimentId: serverEvent.experiment_id,
+              totalRounds: numericValue(data.rounds, totalRounds),
+              institutions: selectedInstitutions,
+              aggregationStrategy,
+            });
+
+            break;
+          }
+
+          case "experiment_started": {
+            break;
+          }
+
+          case "client_registered": {
+            resolveInstitution(data);
+            break;
+          }
+
+          case "client_ready": {
+            const institution = resolveInstitution(data);
+
+            const clientId =
+              typeof data.client_id === "string" ? data.client_id : "";
+
+            if (!institution || !clientId) {
+              break;
+            }
+
+            void enqueueProgress({
+              type: "client_ready",
+              experimentId: serverEvent.experiment_id,
+              clientId,
+              institution,
+            });
+
+            break;
+          }
+
+          case "round_started": {
+            const participantIds = Array.isArray(data.participant_client_ids)
+              ? data.participant_client_ids.filter(
+                  (value): value is string => typeof value === "string",
+                )
+              : [];
+
+            const mappedInstitutions = participantIds
+              .map((clientId) => clientInstitutionsRef.current.get(clientId))
+              .filter(
+                (institution): institution is InstitutionProfileName =>
+                  institution !== undefined,
+              );
+
+            void enqueueProgress({
+              type: "round_started",
+              experimentId: serverEvent.experiment_id,
+              roundId: typeof data.round_id === "string" ? data.round_id : "",
+              roundNumber: numericValue(data.round_number, 0),
+              totalRounds,
+              institutions:
+                mappedInstitutions.length === participantIds.length
+                  ? mappedInstitutions
+                  : selectedInstitutions,
+            });
+
+            break;
+          }
+
+          case "client_training": {
+            const institution = resolveInstitution(data);
+
+            const clientId =
+              typeof data.client_id === "string" ? data.client_id : "";
+
+            const roundId =
+              typeof data.round_id === "string" ? data.round_id : "";
+
+            if (!institution || !clientId || !roundId) {
+              break;
+            }
+
+            void enqueueProgress({
+              type: "client_training",
+              experimentId: serverEvent.experiment_id,
+              roundId,
+              roundNumber: numericValue(data.round_number, 0),
+              clientId,
+              institution,
+              role:
+                maliciousInstitution === institution ? "malicious" : "honest",
+            });
+
+            markTrainingEvent(roundId, clientId);
+
+            break;
+          }
+
+          case "client_submitted": {
+            const institution = resolveInstitution(data);
+
+            const clientId =
+              typeof data.client_id === "string" ? data.client_id : "";
+
+            const roundId =
+              typeof data.round_id === "string" ? data.round_id : "";
+
+            if (!institution || !clientId || !roundId) {
+              break;
+            }
+
+            void enqueueProgress({
+              type: "client_submitted",
+              experimentId: serverEvent.experiment_id,
+              roundId,
+              roundNumber: numericValue(data.round_number, 0),
+              clientId,
+              institution,
+              role:
+                maliciousInstitution === institution ? "malicious" : "honest",
+            });
+
+            break;
+          }
+
+          case "aggregation_started": {
+            const roundId =
+              typeof data.round_id === "string" ? data.round_id : "";
+
+            void enqueueProgress({
+              type: "aggregation_started",
+              experimentId: serverEvent.experiment_id,
+              roundId,
+              roundNumber: numericValue(data.round_number, 0),
+              aggregationStrategy,
+            });
+
+            break;
+          }
+
+          case "round_completed": {
+            const roundId =
+              typeof data.round_id === "string" ? data.round_id : "";
+
+            void enqueueProgress({
+              type: "round_completed",
+              experimentId: serverEvent.experiment_id,
+              roundId,
+              roundNumber: numericValue(data.round_number, 0),
+              aggregationStrategy,
+              weightedTrainingLoss: nullableNumericValue(
+                data.weighted_training_loss,
+              ),
+              weightedTrainingAccuracy: nullableNumericValue(
+                data.weighted_training_accuracy,
+              ),
+            });
+
+            break;
+          }
+
+          case "experiment_completed": {
+            void enqueueProgress({
+              type: "experiment_completed",
+              experimentId: serverEvent.experiment_id,
+              totalRounds,
+            });
+
+            /*
+             * The server intentionally closes its SSE
+             * response after this terminal event.
+             * Close EventSource here as well so the
+             * browser does not reconnect and replay
+             * the completed stream.
+             */
+            source.close();
+
+            if (eventSourceRef.current === source) {
+              eventSourceRef.current = null;
+            }
+
+            break;
+          }
+        }
+      };
+
+      for (const eventType of SERVER_LIFECYCLE_EVENTS) {
+        source.addEventListener(eventType, handleServerMessage);
+      }
+    }
+
     void runMultiClientSimulation(undefined, {
       ...options,
-      onProgress: handleProgress,
+
+      /*
+       * Lifecycle state now comes from FastAPI SSE.
+       * The browser callback is retained only for:
+       *
+       * 1. receiving the experiment ID so the stream
+       *    can be opened immediately; and
+       * 2. the local poisoning event, which the
+       *    coordination server cannot observe.
+       */
+      onProgress: async (event) => {
+        if (!activeRef.current) {
+          return;
+        }
+
+        if (event.type === "experiment_created") {
+          setExperimentId(event.experimentId);
+
+          connectEventStream(event.experimentId);
+
+          return;
+        }
+
+        if (event.type === "client_attacked") {
+          await waitForTrainingEvent(event.roundId, event.clientId);
+
+          await enqueueProgress(event);
+        }
+      },
     })
       .then((result) => {
         if (!activeRef.current) {
@@ -432,6 +860,8 @@ function FederationVisualization({
           return;
         }
 
+        closeEventStream();
+
         setPhase("error");
 
         setErrorMessage(
@@ -445,8 +875,20 @@ function FederationVisualization({
 
     return () => {
       activeRef.current = false;
+
+      closeEventStream();
+
+      trainingWaiters.clear();
     };
-  }, [options, selectedInstitutions, onComplete]);
+  }, [
+    aggregationStrategy,
+    maliciousInstitution,
+    onComplete,
+    options,
+    selectedBanks,
+    selectedInstitutions,
+    totalRounds,
+  ]);
 
   const phaseProgress =
     phase === "complete"

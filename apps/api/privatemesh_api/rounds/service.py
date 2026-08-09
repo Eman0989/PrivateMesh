@@ -4,6 +4,8 @@ from uuid import UUID
 
 from privatemesh_api.clients.models import ClientStatus
 from privatemesh_api.clients.service import ClientService
+from privatemesh_api.events.models import ExperimentEventType
+from privatemesh_api.events.service import EventService
 from privatemesh_api.experiments.models import ExperimentStatus
 from privatemesh_api.experiments.service import ExperimentService
 from privatemesh_api.rounds.errors import (
@@ -33,10 +35,12 @@ class RoundService:
         repository: InMemoryRoundRepository,
         experiment_service: ExperimentService,
         client_service: ClientService,
+        event_service: EventService | None = None,
     ) -> None:
         self._repository = repository
         self._experiment_service = experiment_service
         self._client_service = client_service
+        self._event_service = event_service
 
     def start_round(self, experiment_id: UUID) -> TrainingRound:
         """Start the next round using all currently ready clients."""
@@ -104,11 +108,39 @@ class RoundService:
 
         self._repository.create_round(training_round)
 
+        if self._event_service is not None:
+            self._event_service.publish(
+                experiment_id,
+                ExperimentEventType.ROUND_STARTED,
+                {
+                    "round_id": str(training_round.id),
+                    "round_number": training_round.round_number,
+                    "expected_updates": training_round.expected_updates,
+                    "model_dimension": training_round.model_dimension,
+                    "participant_client_ids": [
+                        str(client_id) for client_id in (training_round.participant_client_ids)
+                    ],
+                },
+            )
+
         for client in ready_clients:
             self._client_service.mark_training(
                 experiment_id,
                 client.id,
             )
+
+            if self._event_service is not None:
+                self._event_service.publish(
+                    experiment_id,
+                    ExperimentEventType.CLIENT_TRAINING,
+                    {
+                        "round_id": str(training_round.id),
+                        "round_number": training_round.round_number,
+                        "client_id": str(client.id),
+                        "display_name": client.display_name,
+                        "organization": client.organization,
+                    },
+                )
 
         if experiment.status == ExperimentStatus.WAITING_FOR_CLIENTS:
             self._experiment_service.begin_training(experiment_id)
@@ -220,6 +252,20 @@ class RoundService:
 
         self._repository.save_round(updated_round)
 
+        if self._event_service is not None:
+            self._event_service.publish(
+                experiment_id,
+                ExperimentEventType.CLIENT_SUBMITTED,
+                {
+                    "round_id": str(round_id),
+                    "round_number": updated_round.round_number,
+                    "client_id": str(client_id),
+                    "sample_count": update.sample_count,
+                    "received_updates": updated_round.received_updates,
+                    "expected_updates": updated_round.expected_updates,
+                },
+            )
+
         return UpdateSubmissionResult(
             update=update,
             training_round=updated_round,
@@ -270,6 +316,16 @@ class RoundService:
 
         self._repository.save_round(aggregating_round)
 
+        if self._event_service is not None:
+            self._event_service.publish(
+                experiment_id,
+                ExperimentEventType.AGGREGATION_STARTED,
+                {
+                    "round_id": str(round_id),
+                    "round_number": training_round.round_number,
+                },
+            )
+
         experiment = self._experiment_service.get(experiment_id)
 
         result = aggregate_updates(
@@ -300,6 +356,21 @@ class RoundService:
         )
 
         self._repository.save_round(completed_round)
+
+        if self._event_service is not None:
+            self._event_service.publish(
+                experiment_id,
+                ExperimentEventType.ROUND_COMPLETED,
+                {
+                    "round_id": str(round_id),
+                    "round_number": training_round.round_number,
+                    "strategy": experiment.aggregation_strategy.value,
+                    "contributor_count": aggregate.contributor_count,
+                    "total_sample_count": aggregate.total_sample_count,
+                    "weighted_training_loss": (aggregate.weighted_training_loss),
+                    "weighted_training_accuracy": (aggregate.weighted_training_accuracy),
+                },
+            )
 
         if training_round.round_number >= experiment.rounds:
             self._experiment_service.complete_training(experiment_id)

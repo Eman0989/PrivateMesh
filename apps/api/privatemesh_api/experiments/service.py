@@ -3,6 +3,8 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
+from privatemesh_api.events.models import ExperimentEventType
+from privatemesh_api.events.service import EventService
 from privatemesh_api.experiments.errors import (
     ExperimentNotFoundError,
     ExperimentStateError,
@@ -23,8 +25,10 @@ class ExperimentService:
     def __init__(
         self,
         repository: InMemoryExperimentRepository,
+        event_service: EventService | None = None,
     ) -> None:
         self._repository = repository
+        self._event_service = event_service
 
     def create(
         self,
@@ -33,8 +37,20 @@ class ExperimentService:
         """Create a draft experiment."""
 
         experiment = Experiment.from_create(payload)
+        created = self._repository.create(experiment)
 
-        return self._repository.create(experiment)
+        if self._event_service is not None:
+            self._event_service.publish(
+                created.id,
+                ExperimentEventType.EXPERIMENT_CREATED,
+                {
+                    "name": created.name,
+                    "rounds": created.rounds,
+                    "aggregation_strategy": (created.aggregation_strategy.value),
+                },
+            )
+
+        return created
 
     def list_all(self) -> list[Experiment]:
         """Return all experiments."""
@@ -73,7 +89,18 @@ class ExperimentService:
             }
         )
 
-        return self._repository.save(updated)
+        saved = self._repository.save(updated)
+
+        if self._event_service is not None:
+            self._event_service.publish(
+                saved.id,
+                ExperimentEventType.EXPERIMENT_STARTED,
+                {
+                    "status": saved.status.value,
+                },
+            )
+
+        return saved
 
     def begin_training(
         self,
@@ -115,4 +142,18 @@ class ExperimentService:
             }
         )
 
-        return self._repository.save(updated)
+        saved = self._repository.save(updated)
+
+        if self._event_service is not None:
+            self._event_service.publish(
+                saved.id,
+                ExperimentEventType.EXPERIMENT_COMPLETED,
+                {
+                    "status": saved.status.value,
+                    "completed_at": (
+                        saved.completed_at.isoformat() if saved.completed_at is not None else None
+                    ),
+                },
+            )
+
+        return saved
