@@ -3,7 +3,11 @@ import { useState } from "react";
 import PrivateMeshSplash from "./components/splash/PrivateMeshSplash";
 import ExperimentCreation from "./components/experiments/ExperimentCreation";
 import FederationVisualization from "./components/federation/FederationVisualization";
-import type { MultiClientSimulationOptions } from "./simulation/multiClientSimulation";
+import ResultsDashboard from "./components/results/ResultsDashboard";
+import type {
+  MultiClientSimulationOptions,
+  MultiClientSimulationResult,
+} from "./simulation/multiClientSimulation";
 
 import "./App.css";
 
@@ -171,12 +175,15 @@ function DefenseRow({ result }: { result: DefenseResult }) {
 function App() {
   const [showSplash, setShowSplash] = useState(true);
 
-  const [view, setView] = useState<"overview" | "experiment" | "federation">(
-    "overview",
-  );
+  const [view, setView] = useState<
+    "overview" | "experiment" | "federation" | "results"
+  >("overview");
 
   const [federationOptions, setFederationOptions] =
     useState<MultiClientSimulationOptions | null>(null);
+
+  const [completedResult, setCompletedResult] =
+    useState<MultiClientSimulationResult | null>(null);
 
   if (showSplash) {
     return <PrivateMeshSplash onComplete={() => setShowSplash(false)} />;
@@ -187,8 +194,23 @@ function App() {
       <ExperimentCreation
         onBack={() => setView("overview")}
         onLaunch={(options) => {
+          setCompletedResult(null);
           setFederationOptions(options);
           setView("federation");
+        }}
+      />
+    );
+  }
+
+  if (view === "results" && completedResult && federationOptions) {
+    return (
+      <ResultsDashboard
+        result={completedResult}
+        options={federationOptions}
+        onOverview={() => setView("overview")}
+        onNewExperiment={() => {
+          setCompletedResult(null);
+          setView("experiment");
         }}
       />
     );
@@ -200,6 +222,9 @@ function App() {
         options={federationOptions}
         onBack={() => setView("experiment")}
         onOverview={() => setView("overview")}
+        onComplete={setCompletedResult}
+        onResults={() => setView("results")}
+        resultsAvailable={completedResult !== null}
       />
     );
   }
