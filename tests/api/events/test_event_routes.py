@@ -103,14 +103,6 @@ def test_sse_stream_returns_ordered_events() -> None:
 
     event_service.publish(
         experiment_id,
-        ExperimentEventType.EXPERIMENT_CREATED,
-        {
-            "name": experiment["name"],
-        },
-    )
-
-    event_service.publish(
-        experiment_id,
         ExperimentEventType.EXPERIMENT_COMPLETED,
         {
             "rounds": 1,
@@ -138,11 +130,6 @@ def test_sse_stream_can_resume_after_sequence() -> None:
 
     event_service.publish(
         experiment_id,
-        ExperimentEventType.EXPERIMENT_CREATED,
-    )
-
-    event_service.publish(
-        experiment_id,
         ExperimentEventType.EXPERIMENT_COMPLETED,
     )
 
@@ -150,6 +137,7 @@ def test_sse_stream_can_resume_after_sequence() -> None:
 
     assert response.status_code == 200
     assert "event: experiment_created" not in response.text
+    assert "id: 2" in response.text
     assert "event: experiment_completed" in response.text
 
 

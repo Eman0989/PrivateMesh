@@ -16,6 +16,8 @@ from privatemesh_api.clients.models import (
     FederatedClient,
 )
 from privatemesh_api.clients.repository import InMemoryClientRepository
+from privatemesh_api.events.models import ExperimentEventType
+from privatemesh_api.events.service import EventService
 from privatemesh_api.experiments.models import ExperimentStatus
 from privatemesh_api.experiments.service import ExperimentService
 
@@ -27,9 +29,11 @@ class ClientService:
         self,
         repository: InMemoryClientRepository,
         experiment_service: ExperimentService,
+        event_service: EventService | None = None,
     ) -> None:
         self._repository = repository
         self._experiment_service = experiment_service
+        self._event_service = event_service
 
     def register(
         self,
@@ -58,7 +62,21 @@ class ClientService:
             payload,
         )
 
-        return self._repository.create(client)
+        created = self._repository.create(client)
+
+        if self._event_service is not None:
+            self._event_service.publish(
+                experiment_id,
+                ExperimentEventType.CLIENT_REGISTERED,
+                {
+                    "client_id": str(created.id),
+                    "display_name": created.display_name,
+                    "organization": created.organization,
+                    "dataset_size": created.dataset_size,
+                },
+            )
+
+        return created
 
     def list_for_experiment(
         self,
@@ -109,7 +127,20 @@ class ClientService:
             }
         )
 
-        return self._repository.save(updated_client)
+        saved = self._repository.save(updated_client)
+
+        if self._event_service is not None:
+            self._event_service.publish(
+                experiment_id,
+                ExperimentEventType.CLIENT_READY,
+                {
+                    "client_id": str(saved.id),
+                    "display_name": saved.display_name,
+                    "organization": saved.organization,
+                },
+            )
+
+        return saved
 
     def readiness(self, experiment_id: UUID) -> ClientReadiness:
         """Calculate current client readiness for an experiment."""
