@@ -37,6 +37,10 @@ export interface Experiment {
     | 'trimmed_mean'
   model_type: 'logistic_regression'
   dataset_type: 'synthetic_fraud'
+  differential_privacy_enabled: boolean
+  clipping_norm: number
+  noise_multiplier: number
+  delta: number
   status: ExperimentStatus
   created_at: string
   started_at: string | null
@@ -56,6 +60,10 @@ export interface CreateExperimentInput {
     | 'trimmed_mean'
   model_type?: 'logistic_regression'
   dataset_type?: 'synthetic_fraud'
+  differential_privacy_enabled?: boolean
+  clipping_norm?: number
+  noise_multiplier?: number
+  delta?: number
 }
 
 export interface RegisterClientInput {

@@ -310,6 +310,18 @@ export async function runMultiClientSimulation(
     aggregation_strategy: aggregationStrategy,
     model_type: "logistic_regression",
     dataset_type: "synthetic_fraud",
+    ...(options.privacy
+      ? {
+          differential_privacy_enabled:
+            options.privacy.enabled,
+          clipping_norm:
+            options.privacy.clippingNorm,
+          noise_multiplier:
+            options.privacy.noiseMultiplier,
+          delta:
+            options.privacy.delta,
+        }
+      : {}),
   });
 
   await emitProgress(onProgress, {
