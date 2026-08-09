@@ -17,6 +17,8 @@ import { generateFraudDataset } from "../ml/fraudDataset";
 
 import type { InstitutionProfileName } from "../ml/types";
 
+import type { DifferentialPrivacyConfig } from "../privacy/differentialPrivacy";
+
 export interface SimulationBankSpec {
   institution: InstitutionProfileName;
   clientKey: string;
@@ -148,6 +150,7 @@ export interface MultiClientSimulationOptions {
   aggregationStrategy?: SimulationAggregationStrategy;
   institutions?: readonly InstitutionProfileName[];
   attack?: SimulationAttackConfig;
+  privacy?: DifferentialPrivacyConfig;
   onProgress?: FederationProgressListener;
 }
 
@@ -406,6 +409,7 @@ export async function runMultiClientSimulation(
       if (malicious && attackConfig) {
         await enrollment.participant.executeRound(trainingRound, {
           shuffle: false,
+          privacy: options.privacy,
           attackProfile: {
             role: "malicious",
             attack: attackConfig.attack,
@@ -424,6 +428,7 @@ export async function runMultiClientSimulation(
       } else {
         await enrollment.participant.executeRound(trainingRound, {
           shuffle: false,
+          privacy: options.privacy,
         });
       }
 

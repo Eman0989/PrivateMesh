@@ -18,9 +18,16 @@ import {
 
 import type { FraudDataset } from "../ml/types";
 
+import {
+  privatizeFederatedUpdate,
+  type DifferentialPrivacyConfig,
+  type PrivacyDiagnostics,
+} from "../privacy/differentialPrivacy";
+
 export interface ExecuteRoundResult {
   round: TrainingRound;
   previousGlobalModel: GlobalModelSnapshot | null;
+  privacyDiagnostics: PrivacyDiagnostics | null;
   submission: UpdateSubmissionResult;
 }
 
@@ -113,6 +120,7 @@ export class BrowserFederationParticipant {
     options: {
       shuffle?: boolean;
       attackProfile?: ParticipantAttackProfile;
+      privacy?: DifferentialPrivacyConfig;
     } = {},
   ): Promise<ExecuteRoundResult> {
     this.validateRound(round);
@@ -134,8 +142,12 @@ export class BrowserFederationParticipant {
       },
     );
 
+    const privacyResult = options.privacy
+      ? privatizeFederatedUpdate(payload, options.privacy, previousGlobalModel)
+      : null;
+
     const submittedPayload = applyParticipantAttack(
-      payload,
+      privacyResult?.update ?? payload,
       options.attackProfile ?? {
         role: "honest",
       },
@@ -151,6 +163,7 @@ export class BrowserFederationParticipant {
     return {
       round,
       previousGlobalModel,
+      privacyDiagnostics: privacyResult?.diagnostics ?? null,
       submission,
     };
   }

@@ -210,6 +210,10 @@ describe(
         ).toBeNull()
 
         expect(
+          result.privacyDiagnostics,
+        ).toBeNull()
+
+        expect(
           api.submitUpdate,
         ).toHaveBeenCalledOnce()
 
@@ -267,6 +271,102 @@ describe(
         expect(
           api.submitUpdate,
         ).toHaveBeenCalledOnce()
+      },
+    )
+
+    it(
+      'clips the submitted local update when differential privacy is enabled',
+      async () => {
+        const dataset =
+          generateFraudDataset({
+            institution:
+              'northstar',
+            size: 128,
+            seed: 4010,
+          })
+
+        const round =
+          makeRound(1)
+
+        const api =
+          makeApi(round)
+
+        const participant =
+          new BrowserFederationParticipant(
+            api,
+            'experiment-1',
+            makeClient(
+              dataset.transactions
+                .length,
+            ),
+            dataset,
+          )
+
+        const result =
+          await participant.executeRound(
+            round,
+            {
+              shuffle: false,
+              privacy: {
+                enabled: true,
+                clippingNorm: 0.01,
+                noiseMultiplier: 0,
+                delta: 1e-5,
+              },
+            },
+          )
+
+        expect(
+          result.privacyDiagnostics,
+        ).not.toBeNull()
+
+        expect(
+          result.privacyDiagnostics
+            ?.enabled,
+        ).toBe(true)
+
+        expect(
+          result.privacyDiagnostics
+            ?.clippedDeltaNorm ??
+            Infinity,
+        ).toBeLessThanOrEqual(
+          0.010000001,
+        )
+
+        const submitUpdate =
+          vi.mocked(
+            api.submitUpdate,
+          )
+
+        expect(
+          submitUpdate,
+        ).toHaveBeenCalledOnce()
+
+        const submittedPayload =
+          submitUpdate.mock.calls[0][3]
+
+        const submittedNorm =
+          Math.sqrt(
+            submittedPayload.weights
+              .reduce(
+                (
+                  total,
+                  weight,
+                ) =>
+                  total +
+                  weight *
+                    weight,
+                0,
+              ) +
+              submittedPayload.bias *
+                submittedPayload.bias,
+          )
+
+        expect(
+          submittedNorm,
+        ).toBeLessThanOrEqual(
+          0.010000001,
+        )
       },
     )
 
