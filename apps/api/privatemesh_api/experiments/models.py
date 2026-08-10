@@ -47,6 +47,11 @@ class ExperimentCreate(BaseModel):
     clipping_norm: float = Field(default=1.0, gt=0)
     noise_multiplier: float = Field(default=0.8, ge=0)
     delta: float = Field(default=1e-5, gt=0, lt=1)
+    secure_aggregation_enabled: bool = False
+    secure_aggregation_mask_scale: float = Field(
+        default=1.0,
+        gt=0,
+    )
 
     @model_validator(mode="after")
     def validate_aggregation_client_count(
@@ -57,6 +62,12 @@ class ExperimentCreate(BaseModel):
             and self.minimum_clients < 3
         ):
             raise ValueError("Trimmed mean requires at least 3 clients.")
+
+        if (
+            self.secure_aggregation_enabled
+            and self.aggregation_strategy != AggregationStrategy.FEDAVG
+        ):
+            raise ValueError("Secure aggregation currently requires FedAvg.")
 
         return self
 
@@ -80,6 +91,8 @@ class Experiment(BaseModel):
     clipping_norm: float
     noise_multiplier: float
     delta: float
+    secure_aggregation_enabled: bool
+    secure_aggregation_mask_scale: float
     status: ExperimentStatus = ExperimentStatus.DRAFT
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None

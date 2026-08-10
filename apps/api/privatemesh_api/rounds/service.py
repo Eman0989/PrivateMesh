@@ -20,7 +20,9 @@ from privatemesh_api.rounds.errors import (
 from privatemesh_api.rounds.models import (
     LocalModelUpdate,
     LocalModelUpdateCreate,
+    PublicModelUpdate,
     RoundStatus,
+    SecureUpdateMetadata,
     TrainingRound,
     UpdateSubmissionResult,
 )
@@ -266,8 +268,18 @@ class RoundService:
                 },
             )
 
+        experiment = self._experiment_service.get(
+            experiment_id,
+        )
+
+        public_update: PublicModelUpdate = (
+            SecureUpdateMetadata.from_update(update)
+            if experiment.secure_aggregation_enabled
+            else update
+        )
+
         return UpdateSubmissionResult(
-            update=update,
+            update=public_update,
             training_round=updated_round,
         )
 
@@ -275,11 +287,23 @@ class RoundService:
         self,
         experiment_id: UUID,
         round_id: UUID,
-    ) -> list[LocalModelUpdate]:
-        """Return all submitted updates for a training round."""
+    ) -> list[PublicModelUpdate]:
+        """Return public update views for a training round."""
 
         self.get_round(experiment_id, round_id)
-        return self._repository.list_updates(round_id)
+
+        updates = self._repository.list_updates(
+            round_id,
+        )
+
+        experiment = self._experiment_service.get(
+            experiment_id,
+        )
+
+        if not experiment.secure_aggregation_enabled:
+            return updates
+
+        return [SecureUpdateMetadata.from_update(update) for update in updates]
 
     def aggregate_round(
         self,

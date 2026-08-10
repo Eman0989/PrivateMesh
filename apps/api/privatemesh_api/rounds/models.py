@@ -73,6 +73,42 @@ class LocalModelUpdate(BaseModel):
         )
 
 
+class SecureUpdateMetadata(BaseModel):
+    """Public update metadata exposed during secure aggregation."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID
+    experiment_id: UUID
+    round_id: UUID
+    client_id: UUID
+    sample_count: int
+    training_loss: float | None = None
+    training_accuracy: float | None = None
+    submitted_at: datetime
+
+    @classmethod
+    def from_update(
+        cls,
+        update: LocalModelUpdate,
+    ) -> "SecureUpdateMetadata":
+        """Create a redacted public view of a stored update."""
+
+        return cls(
+            id=update.id,
+            experiment_id=update.experiment_id,
+            round_id=update.round_id,
+            client_id=update.client_id,
+            sample_count=update.sample_count,
+            training_loss=update.training_loss,
+            training_accuracy=update.training_accuracy,
+            submitted_at=update.submitted_at,
+        )
+
+
+PublicModelUpdate = LocalModelUpdate | SecureUpdateMetadata
+
+
 class TrainingRound(BaseModel):
     """Stored representation of one federated training round."""
 
@@ -114,7 +150,7 @@ class TrainingRound(BaseModel):
 class UpdateSubmissionResult(BaseModel):
     """Result returned after accepting one local model update."""
 
-    update: LocalModelUpdate
+    update: PublicModelUpdate
     training_round: TrainingRound
 
 
