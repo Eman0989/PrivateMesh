@@ -1,9 +1,41 @@
 """Persistence abstractions for federated clients."""
 
 from threading import RLock
+from typing import Protocol
 from uuid import UUID
 
 from privatemesh_api.clients.models import FederatedClient
+
+
+class ClientRepository(Protocol):
+    """Persistence contract required by the client service."""
+
+    def create(self, client: FederatedClient) -> FederatedClient:
+        """Store and return a newly registered client."""
+        ...
+
+    def get(self, client_id: UUID) -> FederatedClient | None:
+        """Return a client by identifier when it exists."""
+        ...
+
+    def find_by_key(
+        self,
+        experiment_id: UUID,
+        client_key: str,
+    ) -> FederatedClient | None:
+        """Find a client key within one experiment."""
+        ...
+
+    def list_for_experiment(
+        self,
+        experiment_id: UUID,
+    ) -> list[FederatedClient]:
+        """Return clients belonging to one experiment."""
+        ...
+
+    def save(self, client: FederatedClient) -> FederatedClient:
+        """Insert or replace a federated client."""
+        ...
 
 
 class InMemoryClientRepository:
