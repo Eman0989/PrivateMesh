@@ -1,6 +1,5 @@
 """Server-sent event routes for live experiment monitoring."""
 
-import asyncio
 import json
 from collections.abc import AsyncIterator
 from typing import Annotated
@@ -16,6 +15,12 @@ from fastapi import (
 )
 from fastapi.responses import StreamingResponse
 
+from privatemesh_api.coordination.dependencies import (
+    get_runtime_event_coordinator,
+)
+from privatemesh_api.coordination.events import (
+    RuntimeEventCoordinator,
+)
 from privatemesh_api.events.dependencies import (
     get_event_service,
 )
@@ -42,6 +47,11 @@ EventServiceDependency = Annotated[
     Depends(get_event_service),
 ]
 
+RuntimeEventCoordinatorDependency = Annotated[
+    RuntimeEventCoordinator,
+    Depends(get_runtime_event_coordinator),
+]
+
 ExperimentServiceDependency = Annotated[
     ExperimentService,
     Depends(get_experiment_service),
@@ -50,6 +60,8 @@ ExperimentServiceDependency = Annotated[
 TERMINAL_EVENTS = {
     ExperimentEventType.EXPERIMENT_COMPLETED,
 }
+
+EVENT_NOTIFICATION_WAIT_SECONDS = 5.0
 
 
 def format_sse(event: ExperimentEvent) -> str:
@@ -68,6 +80,7 @@ async def stream_experiment_events(
     experiment_id: UUID,
     request: Request,
     event_service: EventServiceDependency,
+    runtime_coordinator: RuntimeEventCoordinatorDependency,
     experiment_service: ExperimentServiceDependency,
     after: int = Query(default=0, ge=0),
 ) -> StreamingResponse:
@@ -84,24 +97,30 @@ async def stream_experiment_events(
     async def event_stream() -> AsyncIterator[str]:
         last_sequence = after
 
-        while True:
-            if await request.is_disconnected():
-                return
-
-            events = event_service.list_events(
-                experiment_id,
-                after_sequence=last_sequence,
-            )
-
-            for event in events:
-                yield format_sse(event)
-
-                last_sequence = event.sequence
-
-                if event.type in TERMINAL_EVENTS:
+        async with runtime_coordinator.subscribe(experiment_id) as listener:
+            while True:
+                if await request.is_disconnected():
                     return
 
-            await asyncio.sleep(0.25)
+                events = event_service.list_events(
+                    experiment_id,
+                    after_sequence=last_sequence,
+                )
+
+                for event in events:
+                    yield format_sse(event)
+
+                    last_sequence = event.sequence
+
+                    if event.type in TERMINAL_EVENTS:
+                        return
+
+                if events:
+                    continue
+
+                await listener.wait(
+                    wait_seconds=EVENT_NOTIFICATION_WAIT_SECONDS,
+                )
 
     return StreamingResponse(
         event_stream(),
