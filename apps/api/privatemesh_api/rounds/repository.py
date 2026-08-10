@@ -1,6 +1,7 @@
 """In-memory persistence for federated training rounds."""
 
 from threading import RLock
+from typing import Protocol
 from uuid import UUID
 
 from privatemesh_api.rounds.errors import (
@@ -13,6 +14,74 @@ from privatemesh_api.rounds.models import (
     LocalModelUpdate,
     TrainingRound,
 )
+
+
+class RoundRepository(Protocol):
+    """Persistence contract required by the training-round service."""
+
+    def create_round(
+        self,
+        training_round: TrainingRound,
+    ) -> TrainingRound:
+        """Store a new training round."""
+        ...
+
+    def get_round(
+        self,
+        round_id: UUID,
+    ) -> TrainingRound | None:
+        """Return a round by identifier."""
+        ...
+
+    def list_for_experiment(
+        self,
+        experiment_id: UUID,
+    ) -> list[TrainingRound]:
+        """Return experiment rounds in numerical order."""
+        ...
+
+    def save_round(
+        self,
+        training_round: TrainingRound,
+    ) -> TrainingRound:
+        """Insert or replace a round."""
+        ...
+
+    def create_update(
+        self,
+        update: LocalModelUpdate,
+    ) -> LocalModelUpdate:
+        """Store one client update."""
+        ...
+
+    def get_update(
+        self,
+        round_id: UUID,
+        client_id: UUID,
+    ) -> LocalModelUpdate | None:
+        """Return one participant update."""
+        ...
+
+    def list_updates(
+        self,
+        round_id: UUID,
+    ) -> list[LocalModelUpdate]:
+        """Return updates ordered by submission time."""
+        ...
+
+    def create_aggregate(
+        self,
+        aggregate: AggregatedModel,
+    ) -> AggregatedModel:
+        """Store the global model produced by a round."""
+        ...
+
+    def get_aggregate(
+        self,
+        round_id: UUID,
+    ) -> AggregatedModel | None:
+        """Return the global model for a round."""
+        ...
 
 
 class InMemoryRoundRepository:
