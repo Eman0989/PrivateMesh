@@ -24,6 +24,11 @@ import {
   type PrivacyDiagnostics,
 } from "../privacy/differentialPrivacy";
 
+import {
+  applyFedAvgWeightedMask,
+  type WeightedModelMask,
+} from "../secureAggregation/pairwiseMasking";
+
 export interface ExecuteRoundResult {
   round: TrainingRound;
   previousGlobalModel: GlobalModelSnapshot | null;
@@ -121,6 +126,7 @@ export class BrowserFederationParticipant {
       shuffle?: boolean;
       attackProfile?: ParticipantAttackProfile;
       privacy?: DifferentialPrivacyConfig;
+      secureAggregationMask?: WeightedModelMask;
     } = {},
   ): Promise<ExecuteRoundResult> {
     this.validateRound(round);
@@ -153,11 +159,15 @@ export class BrowserFederationParticipant {
       },
     );
 
+    const federationPayload = options.secureAggregationMask
+      ? applyFedAvgWeightedMask(submittedPayload, options.secureAggregationMask)
+      : submittedPayload;
+
     const submission = await this.api.submitUpdate(
       this.experimentId,
       round.id,
       this.client.id,
-      submittedPayload,
+      federationPayload,
     );
 
     return {

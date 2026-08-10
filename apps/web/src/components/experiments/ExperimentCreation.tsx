@@ -84,6 +84,12 @@ function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
 
   const [privacyDelta, setPrivacyDelta] = useState(1e-5);
 
+  const [secureAggregationEnabled, setSecureAggregationEnabled] =
+    useState(false);
+
+  const [secureAggregationMaskScale, setSecureAggregationMaskScale] =
+    useState(1);
+
   const selectedSet = useMemo(
     () => new Set(selectedInstitutions),
     [selectedInstitutions],
@@ -120,6 +126,10 @@ function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
         })
       : null;
 
+  const secureAggregationSettingsValid =
+    Number.isFinite(secureAggregationMaskScale) &&
+    secureAggregationMaskScale > 0;
+
   const launchDisabled =
     selectedInstitutions.length < 2 ||
     name.trim().length < 3 ||
@@ -128,7 +138,20 @@ function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
     learningRate <= 0 ||
     learningRate > 1 ||
     (privacyEnabled && !privacySettingsValid) ||
+    (secureAggregationEnabled &&
+      (aggregationStrategy !== "fedavg" ||
+        !secureAggregationSettingsValid)) ||
     (attackType === "scale" && scaleFactor <= 1);
+
+  function selectAggregationStrategy(
+    strategy: SimulationAggregationStrategy,
+  ) {
+    setAggregationStrategy(strategy);
+
+    if (strategy !== "fedavg") {
+      setSecureAggregationEnabled(false);
+    }
+  }
 
   function toggleInstitution(institution: InstitutionProfileName) {
     setSelectedInstitutions((current) => {
@@ -173,6 +196,12 @@ function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
             clippingNorm,
             noiseMultiplier,
             delta: privacyDelta,
+          }
+        : undefined,
+      secureAggregation: secureAggregationEnabled
+        ? {
+            enabled: true,
+            maskScale: secureAggregationMaskScale,
           }
         : undefined,
       attack:
@@ -457,7 +486,9 @@ function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
 
                           active ? "experiment-strategy-active" : "",
                         ].join(" ")}
-                        onClick={() => setAggregationStrategy(option.value)}
+                        onClick={() =>
+                          selectAggregationStrategy(option.value)
+                        }
                       >
                         <span className="experiment-radio">
                           {active ? "●" : "○"}
@@ -606,10 +637,105 @@ function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
                 )}
               </section>
 
+              <section
+                className={[
+                  "experiment-panel",
+                  "experiment-dp-panel",
+                  secureAggregationEnabled ? "experiment-dp-enabled" : "",
+                ].join(" ")}
+              >
+                <div className="experiment-panel-heading">
+                  <div>
+                    <span>05 / SECURE AGGREGATION</span>
+
+                    <h3>Masked model updates</h3>
+                  </div>
+
+                  <span
+                    className={[
+                      "experiment-privacy-state",
+                      secureAggregationEnabled
+                        ? "experiment-privacy-enabled"
+                        : "",
+                    ].join(" ")}
+                  >
+                    {secureAggregationEnabled ? "ENABLED" : "OFF"}
+                  </span>
+                </div>
+
+                <p className="experiment-panel-description">
+                  Pairwise masks hide individual model parameters from
+                  coordinator-facing update inspection while preserving the
+                  combined FedAvg result.
+                </p>
+
+                <div className="experiment-privacy-toggle">
+                  <div>
+                    <strong>Mask individual contributions</strong>
+
+                    <p>
+                      Available with FedAvg only. Sample counts and training
+                      metrics remain visible.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-pressed={secureAggregationEnabled}
+                    className={secureAggregationEnabled ? "active" : ""}
+                    disabled={aggregationStrategy !== "fedavg"}
+                    onClick={() =>
+                      setSecureAggregationEnabled((current) => !current)
+                    }
+                  >
+                    {secureAggregationEnabled ? "ON" : "OFF"}
+                  </button>
+                </div>
+
+                {aggregationStrategy !== "fedavg" && (
+                  <p className="experiment-panel-description">
+                    Secure aggregation currently requires FedAvg because
+                    Coordinate Median and Trimmed Mean need individual model
+                    coordinates.
+                  </p>
+                )}
+
+                {secureAggregationEnabled && (
+                  <div className="experiment-privacy-config">
+                    <label className="experiment-field">
+                      <span>Mask scale</span>
+
+                      <input
+                        type="number"
+                        min="0.0001"
+                        step="any"
+                        value={secureAggregationMaskScale}
+                        onChange={(event) =>
+                          setSecureAggregationMaskScale(
+                            Number(event.target.value),
+                          )
+                        }
+                      />
+
+                      <small>
+                        Scale of the educational pairwise masks applied in
+                        sample-weighted contribution space.
+                      </small>
+                    </label>
+
+                    <p className="experiment-panel-description">
+                      Educational browser simulation. This does not implement
+                      production cryptographic key exchange or dropout
+                      recovery.
+                    </p>
+                  </div>
+                )}
+              </section>
+
               <section className="experiment-panel experiment-attack-panel">
                 <div className="experiment-panel-heading">
                   <div>
-                    <span>05 / ADVERSARIAL LAB</span>
+                    <span>06 / ADVERSARIAL LAB</span>
 
                     <h3>Model poisoning</h3>
                   </div>
@@ -761,6 +887,20 @@ function ExperimentCreation({ onBack, onLaunch }: ExperimentCreationProps) {
 
                   <strong className={privacyEnabled ? "summary-privacy" : ""}>
                     {privacyEnabled ? "Enabled" : "Disabled"}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Secure aggregation</span>
+
+                  <strong
+                    className={
+                      secureAggregationEnabled ? "summary-privacy" : ""
+                    }
+                  >
+                    {secureAggregationEnabled
+                      ? `Enabled · ×${secureAggregationMaskScale}`
+                      : "Disabled"}
                   </strong>
                 </div>
 

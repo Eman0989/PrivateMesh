@@ -32,6 +32,7 @@ def create_experiment(
     minimum_clients: int = 2,
     rounds: int = 3,
     aggregation_strategy: str = "fedavg",
+    secure_aggregation_enabled: bool = False,
 ) -> dict[str, object]:
     """Create and open an experiment."""
 
@@ -42,6 +43,7 @@ def create_experiment(
             "minimum_clients": minimum_clients,
             "rounds": rounds,
             "aggregation_strategy": aggregation_strategy,
+            "secure_aggregation_enabled": secure_aggregation_enabled,
         },
     )
 
@@ -82,13 +84,17 @@ def register_ready_client(
     return response.json()
 
 
-def create_ready_federation() -> tuple[
+def create_ready_federation(
+    secure_aggregation_enabled: bool = False,
+) -> tuple[
     dict[str, object],
     list[dict[str, object]],
 ]:
     """Create an experiment with two ready participants."""
 
-    experiment = create_experiment()
+    experiment = create_experiment(
+        secure_aggregation_enabled=secure_aggregation_enabled,
+    )
 
     clients = [
         register_ready_client(
@@ -121,6 +127,7 @@ def submit_update(
     client_id: str,
     weights: list[float] | None = None,
     sample_count: int = 8000,
+    bias: float = 0.05,
 ):
     """Submit a local model update."""
 
@@ -129,7 +136,7 @@ def submit_update(
         json={
             "sample_count": sample_count,
             "weights": weights or [0.1, 0.2, 0.3],
-            "bias": 0.05,
+            "bias": bias,
             "training_loss": 0.4,
             "training_accuracy": 0.82,
         },
@@ -242,6 +249,8 @@ def test_first_update_keeps_round_collecting() -> None:
 
     assert result["training_round"]["received_updates"] == 1
     assert result["training_round"]["status"] == "collecting_updates"
+    assert result["update"]["weights"] == pytest.approx([0.1, 0.2, 0.3])
+    assert result["update"]["bias"] == pytest.approx(0.05)
 
 
 def test_all_updates_make_round_ready_to_aggregate() -> None:
@@ -348,6 +357,113 @@ def test_list_updates_returns_submissions() -> None:
     assert response.status_code == 200
     assert len(response.json()) == 1
     assert response.json()[0]["client_id"] == clients[0]["id"]
+    assert response.json()[0]["weights"] == pytest.approx([0.1, 0.2, 0.3])
+    assert response.json()[0]["bias"] == pytest.approx(0.05)
+
+
+def test_secure_update_submission_hides_model_parameters() -> None:
+    """Secure submissions should expose metadata, not model parameters."""
+
+    experiment, clients = create_ready_federation(
+        secure_aggregation_enabled=True,
+    )
+    training_round = start_round(str(experiment["id"]))
+
+    response = submit_update(
+        str(experiment["id"]),
+        str(training_round["id"]),
+        str(clients[0]["id"]),
+    )
+
+    assert response.status_code == 201
+
+    update = response.json()["update"]
+
+    assert update["client_id"] == clients[0]["id"]
+    assert update["sample_count"] == 8000
+    assert update["training_loss"] == pytest.approx(0.4)
+    assert update["training_accuracy"] == pytest.approx(0.82)
+    assert "weights" not in update
+    assert "bias" not in update
+
+
+def test_secure_update_list_hides_model_parameters() -> None:
+    """Secure update listings should expose metadata only."""
+
+    experiment, clients = create_ready_federation(
+        secure_aggregation_enabled=True,
+    )
+    training_round = start_round(str(experiment["id"]))
+
+    submit_update(
+        str(experiment["id"]),
+        str(training_round["id"]),
+        str(clients[0]["id"]),
+    )
+
+    response = client.get(
+        f"/api/v1/experiments/{experiment['id']}/rounds/{training_round['id']}/updates"
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+
+    update = response.json()[0]
+
+    assert update["client_id"] == clients[0]["id"]
+    assert update["sample_count"] == 8000
+    assert "weights" not in update
+    assert "bias" not in update
+
+
+def test_secure_redaction_preserves_internal_fedavg() -> None:
+    """Redaction must not remove masked values needed by FedAvg."""
+
+    experiment, clients = create_ready_federation(
+        secure_aggregation_enabled=True,
+    )
+    training_round = start_round(str(experiment["id"]))
+
+    first = submit_update(
+        str(experiment["id"]),
+        str(training_round["id"]),
+        str(clients[0]["id"]),
+        weights=[1.1, 2.8, 2.05],
+        sample_count=1000,
+        bias=0.06,
+    )
+
+    second = submit_update(
+        str(experiment["id"]),
+        str(training_round["id"]),
+        str(clients[1]["id"]),
+        weights=[
+            2.9666666666666668,
+            1.0666666666666667,
+            3.9833333333333334,
+        ],
+        sample_count=3000,
+        bias=0.04666666666666667,
+    )
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+
+    assert "weights" not in first.json()["update"]
+    assert "weights" not in second.json()["update"]
+
+    response = client.post(
+        f"/api/v1/experiments/{experiment['id']}/rounds/{training_round['id']}/aggregate"
+    )
+
+    assert response.status_code == 200
+
+    aggregate = response.json()
+
+    assert aggregate["strategy"] == "fedavg"
+    assert aggregate["total_sample_count"] == 4000
+    assert aggregate["weights"] == pytest.approx([2.5, 1.5, 3.5])
+    assert aggregate["bias"] == pytest.approx(0.05)
 
 
 def test_unknown_round_returns_not_found() -> None:

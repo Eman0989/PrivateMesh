@@ -41,6 +41,8 @@ export interface Experiment {
   clipping_norm: number
   noise_multiplier: number
   delta: number
+  secure_aggregation_enabled: boolean
+  secure_aggregation_mask_scale: number
   status: ExperimentStatus
   created_at: string
   started_at: string | null
@@ -64,6 +66,8 @@ export interface CreateExperimentInput {
   clipping_norm?: number
   noise_multiplier?: number
   delta?: number
+  secure_aggregation_enabled?: boolean
+  secure_aggregation_mask_scale?: number
 }
 
 export interface RegisterClientInput {
@@ -118,19 +122,36 @@ export interface AggregatedModel {
   aggregated_at: string
 }
 
+export interface LocalModelUpdate {
+  id: string
+  experiment_id: string
+  round_id: string
+  client_id: string
+  sample_count: number
+  weights: number[]
+  bias: number
+  training_loss: number | null
+  training_accuracy: number | null
+  submitted_at: string
+}
+
+export interface SecureUpdateMetadata {
+  id: string
+  experiment_id: string
+  round_id: string
+  client_id: string
+  sample_count: number
+  training_loss: number | null
+  training_accuracy: number | null
+  submitted_at: string
+}
+
+export type PublicModelUpdate =
+  | LocalModelUpdate
+  | SecureUpdateMetadata
+
 export interface UpdateSubmissionResult {
-  update: {
-    id: string
-    experiment_id: string
-    round_id: string
-    client_id: string
-    sample_count: number
-    weights: number[]
-    bias: number
-    training_loss: number | null
-    training_accuracy: number | null
-    submitted_at: string
-  }
+  update: PublicModelUpdate
   training_round: TrainingRound
 }
 
@@ -338,6 +359,17 @@ export class PrivateMeshClient {
       this.baseUrl,
       `/api/v1/experiments/${experimentId}` +
         `/rounds/${roundId}`,
+    )
+  }
+
+  listUpdates(
+    experimentId: string,
+    roundId: string,
+  ): Promise<PublicModelUpdate[]> {
+    return request(
+      this.baseUrl,
+      `/api/v1/experiments/${experimentId}` +
+        `/rounds/${roundId}/updates`,
     )
   }
 

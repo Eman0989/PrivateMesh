@@ -163,6 +163,51 @@ describe('PrivateMeshClient', () => {
     )
   })
 
+  it('lists public model updates for a round', async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        jsonResponse([
+          {
+            id: 'update-1',
+            experiment_id: 'experiment-1',
+            round_id: 'round-1',
+            client_id: 'client-1',
+            sample_count: 1200,
+            training_loss: 0.4,
+            training_accuracy: 0.8,
+            submitted_at: '2026-08-10T10:00:00Z',
+          },
+        ]),
+    )
+
+    vi.stubGlobal(
+      'fetch',
+      fetchMock,
+    )
+
+    const api =
+      new PrivateMeshClient(
+        'http://localhost:8000',
+      )
+
+    const updates =
+      await api.listUpdates(
+        'experiment-1',
+        'round-1',
+      )
+
+    expect(updates).toHaveLength(1)
+
+    expect(
+      fetchMock.mock.calls[0][0],
+    ).toBe(
+      'http://localhost:8000' +
+        '/api/v1/experiments/' +
+        'experiment-1/rounds/' +
+        'round-1/updates',
+    )
+  })
+
   it('submits a local ML update', async () => {
     const fetchMock = vi.fn<typeof fetch>(
       async () =>

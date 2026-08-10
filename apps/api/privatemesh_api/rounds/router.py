@@ -25,8 +25,8 @@ from privatemesh_api.rounds.errors import (
 )
 from privatemesh_api.rounds.models import (
     AggregatedModel,
-    LocalModelUpdate,
     LocalModelUpdateCreate,
+    PublicModelUpdate,
     TrainingRound,
     UpdateSubmissionResult,
 )
@@ -122,14 +122,14 @@ def get_round(
 
 @router.get(
     "/{round_id}/updates",
-    response_model=list[LocalModelUpdate],
+    response_model=list[PublicModelUpdate],
 )
 def list_updates(
     experiment_id: UUID,
     round_id: UUID,
     service: RoundServiceDependency,
-) -> list[LocalModelUpdate]:
-    """Return local model updates submitted to a round."""
+) -> list[PublicModelUpdate]:
+    """Return public update views submitted to a round."""
 
     try:
         return service.list_updates(experiment_id, round_id)
