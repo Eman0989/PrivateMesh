@@ -31,6 +31,8 @@ function makeExperiment(): Experiment {
     clipping_norm: 1,
     noise_multiplier: 0.8,
     delta: 1e-5,
+    secure_aggregation_enabled: false,
+    secure_aggregation_mask_scale: 1,
     status: "running",
     created_at: "2026-08-10T10:00:00Z",
     started_at: "2026-08-10T10:01:00Z",

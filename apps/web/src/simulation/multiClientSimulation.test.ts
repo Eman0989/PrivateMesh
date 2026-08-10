@@ -35,6 +35,8 @@ function makeExperiment(status: Experiment["status"]): Experiment {
     clipping_norm: 1.0,
     noise_multiplier: 0.8,
     delta: 1e-5,
+    secure_aggregation_enabled: false,
+    secure_aggregation_mask_scale: 1,
     status,
     created_at: "2026-08-07T10:00:00Z",
     started_at: status === "draft" ? null : "2026-08-07T10:01:00Z",

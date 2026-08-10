@@ -341,6 +341,13 @@ export async function runMultiClientSimulation(
           delta: options.privacy.delta,
         }
       : {}),
+    ...(options.secureAggregation
+      ? {
+          secure_aggregation_enabled: options.secureAggregation.enabled,
+          secure_aggregation_mask_scale:
+            options.secureAggregation.maskScale ?? 1,
+        }
+      : {}),
   });
 
   await emitProgress(onProgress, {

@@ -41,6 +41,8 @@ export interface Experiment {
   clipping_norm: number
   noise_multiplier: number
   delta: number
+  secure_aggregation_enabled: boolean
+  secure_aggregation_mask_scale: number
   status: ExperimentStatus
   created_at: string
   started_at: string | null
@@ -64,6 +66,8 @@ export interface CreateExperimentInput {
   clipping_norm?: number
   noise_multiplier?: number
   delta?: number
+  secure_aggregation_enabled?: boolean
+  secure_aggregation_mask_scale?: number
 }
 
 export interface RegisterClientInput {
