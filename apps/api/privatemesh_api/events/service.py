@@ -2,6 +2,10 @@
 
 from uuid import UUID
 
+from privatemesh_api.coordination.events import (
+    EventNotification,
+    RuntimeEventCoordinator,
+)
 from privatemesh_api.events.models import (
     ExperimentEvent,
     ExperimentEventType,
@@ -17,8 +21,10 @@ class EventService:
     def __init__(
         self,
         repository: EventRepository,
+        coordinator: RuntimeEventCoordinator | None = None,
     ) -> None:
         self._repository = repository
+        self._coordinator = coordinator
 
     def publish(
         self,
@@ -28,11 +34,21 @@ class EventService:
     ) -> ExperimentEvent:
         """Append one event to an experiment stream."""
 
-        return self._repository.append(
+        event = self._repository.append(
             experiment_id,
             event_type,
             data,
         )
+
+        if self._coordinator is not None:
+            self._coordinator.notify(
+                EventNotification(
+                    experiment_id=event.experiment_id,
+                    sequence=event.sequence,
+                )
+            )
+
+        return event
 
     def list_events(
         self,
