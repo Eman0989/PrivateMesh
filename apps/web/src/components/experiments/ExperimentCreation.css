@@ -883,3 +883,179 @@
     display: none;
   }
 }
+
+/* Differential privacy */
+
+.experiment-dp-panel {
+  border-color: rgba(46, 229, 157, 0.1);
+}
+
+.experiment-dp-enabled {
+  border-color: rgba(46, 229, 157, 0.22);
+}
+
+.experiment-privacy-state {
+  padding: 6px 8px;
+
+  border-radius: 5px;
+
+  color: #65716d;
+  background: rgba(255, 255, 255, 0.035);
+
+  font-size: 7px;
+  font-weight: 750;
+}
+
+.experiment-privacy-enabled {
+  color: #8decc3;
+  background: rgba(46, 229, 157, 0.09);
+}
+
+.experiment-privacy-toggle {
+  padding: 15px 16px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 20px;
+
+  border: 1px solid rgba(46, 229, 157, 0.1);
+  border-radius: 9px;
+
+  background: rgba(4, 15, 10, 0.68);
+}
+
+.experiment-privacy-toggle strong {
+  display: block;
+
+  color: #bdd8cc;
+
+  font-size: 10px;
+}
+
+.experiment-privacy-toggle p {
+  max-width: 570px;
+
+  margin: 5px 0 0;
+
+  color: #596a62;
+
+  font-size: 8px;
+  line-height: 1.55;
+}
+
+.experiment-privacy-toggle button {
+  width: 58px;
+  height: 34px;
+
+  flex: 0 0 58px;
+
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 7px;
+
+  color: #68756f;
+  background: rgba(2, 8, 5, 0.86);
+
+  font: inherit;
+  font-size: 8px;
+  font-weight: 760;
+
+  cursor: pointer;
+}
+
+.experiment-privacy-toggle button.active {
+  border-color: rgba(46, 229, 157, 0.28);
+
+  color: #9af0ca;
+  background: rgba(8, 38, 25, 0.8);
+}
+
+.experiment-privacy-config {
+  margin-top: 14px;
+  padding: 16px;
+
+  border: 1px solid rgba(46, 229, 157, 0.1);
+  border-radius: 9px;
+
+  background: rgba(3, 13, 9, 0.5);
+}
+
+.experiment-privacy-fields {
+  display: grid;
+
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  gap: 12px;
+}
+
+.experiment-privacy-estimate {
+  margin-top: 15px;
+  padding-top: 14px;
+
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, 1fr);
+
+  gap: 9px 18px;
+
+  border-top: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+.experiment-privacy-estimate > div {
+  padding: 10px 11px;
+
+  border: 1px solid rgba(46, 229, 157, 0.08);
+  border-radius: 7px;
+
+  background: rgba(4, 18, 12, 0.55);
+}
+
+.experiment-privacy-estimate span,
+.experiment-privacy-estimate strong {
+  display: block;
+}
+
+.experiment-privacy-estimate span {
+  color: #53665d;
+
+  font-size: 6px;
+  font-weight: 700;
+
+  letter-spacing: 0.12em;
+}
+
+.experiment-privacy-estimate strong {
+  margin-top: 5px;
+
+  color: #9ed8bf;
+
+  font-size: 11px;
+}
+
+.experiment-privacy-estimate p {
+  grid-column: 1 / -1;
+
+  margin: 2px 0 0;
+
+  color: #4c5c55;
+
+  font-size: 7px;
+  line-height: 1.55;
+}
+
+.experiment-summary-list .summary-privacy {
+  color: #7ee4b9;
+}
+
+@media (max-width: 720px) {
+  .experiment-privacy-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .experiment-privacy-toggle {
+    align-items: flex-start;
+  }
+}
