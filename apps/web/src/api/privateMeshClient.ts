@@ -362,6 +362,17 @@ export class PrivateMeshClient {
     )
   }
 
+  listUpdates(
+    experimentId: string,
+    roundId: string,
+  ): Promise<PublicModelUpdate[]> {
+    return request(
+      this.baseUrl,
+      `/api/v1/experiments/${experimentId}` +
+        `/rounds/${roundId}/updates`,
+    )
+  }
+
   submitUpdate(
     experimentId: string,
     roundId: string,
