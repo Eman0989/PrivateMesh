@@ -19,6 +19,8 @@ import type { InstitutionProfileName } from "../ml/types";
 
 import type { DifferentialPrivacyConfig } from "../privacy/differentialPrivacy";
 
+import { createPairwiseWeightedMasks } from "../secureAggregation/pairwiseMasking";
+
 export interface SimulationBankSpec {
   institution: InstitutionProfileName;
   clientKey: string;
@@ -64,6 +66,11 @@ export type SimulationAggregationStrategy =
 export interface SimulationAttackConfig {
   institution: InstitutionProfileName;
   attack: ModelPoisoningAttack;
+}
+
+export interface SimulationSecureAggregationConfig {
+  enabled: boolean;
+  maskScale?: number;
 }
 
 export type FederationProgressEvent =
@@ -151,6 +158,7 @@ export interface MultiClientSimulationOptions {
   institutions?: readonly InstitutionProfileName[];
   attack?: SimulationAttackConfig;
   privacy?: DifferentialPrivacyConfig;
+  secureAggregation?: SimulationSecureAggregationConfig;
   onProgress?: FederationProgressListener;
 }
 
@@ -275,6 +283,7 @@ export async function runMultiClientSimulation(
   const learningRate = options.learningRate ?? 0.01;
   const aggregationStrategy = options.aggregationStrategy ?? "fedavg";
   const attackConfig = options.attack;
+  const secureAggregationConfig = options.secureAggregation;
   const onProgress = options.onProgress;
 
   const selectedBanks = resolveSimulationBanks(options.institutions);
@@ -287,6 +296,20 @@ export async function runMultiClientSimulation(
 
   if (!Number.isFinite(learningRate) || learningRate <= 0 || learningRate > 1) {
     throw new Error("learningRate must be greater than 0 " + "and at most 1.");
+  }
+
+  if (secureAggregationConfig?.enabled) {
+    if (aggregationStrategy !== "fedavg") {
+      throw new Error(
+        "Secure aggregation is currently supported only with FedAvg.",
+      );
+    }
+
+    const maskScale = secureAggregationConfig.maskScale ?? 1;
+
+    if (!Number.isFinite(maskScale) || maskScale <= 0) {
+      throw new Error("Secure aggregation maskScale must be greater than 0.");
+    }
   }
 
   if (
@@ -312,14 +335,10 @@ export async function runMultiClientSimulation(
     dataset_type: "synthetic_fraud",
     ...(options.privacy
       ? {
-          differential_privacy_enabled:
-            options.privacy.enabled,
-          clipping_norm:
-            options.privacy.clippingNorm,
-          noise_multiplier:
-            options.privacy.noiseMultiplier,
-          delta:
-            options.privacy.delta,
+          differential_privacy_enabled: options.privacy.enabled,
+          clipping_norm: options.privacy.clippingNorm,
+          noise_multiplier: options.privacy.noiseMultiplier,
+          delta: options.privacy.delta,
         }
       : {}),
   });
@@ -403,10 +422,28 @@ export async function runMultiClientSimulation(
       );
     }
 
+    const secureAggregationMasks = secureAggregationConfig?.enabled
+      ? createPairwiseWeightedMasks(
+          selected.map(({ enrollment }) => enrollment.client.id),
+          trainingRound.model_dimension,
+          secureAggregationConfig.maskScale ?? 1,
+        )
+      : null;
+
     for (const { bank, enrollment } of selected) {
       const malicious = attackConfig?.institution === bank.institution;
 
       const role: ParticipantRole = malicious ? "malicious" : "honest";
+
+      const secureAggregationMask = secureAggregationMasks?.get(
+        enrollment.client.id,
+      );
+
+      if (secureAggregationMasks && !secureAggregationMask) {
+        throw new Error(
+          `Secure aggregation mask was not found for client ${enrollment.client.id}.`,
+        );
+      }
 
       await emitProgress(onProgress, {
         type: "client_training",
@@ -422,6 +459,7 @@ export async function runMultiClientSimulation(
         await enrollment.participant.executeRound(trainingRound, {
           shuffle: false,
           privacy: options.privacy,
+          ...(secureAggregationMask ? { secureAggregationMask } : {}),
           attackProfile: {
             role: "malicious",
             attack: attackConfig.attack,
@@ -441,6 +479,7 @@ export async function runMultiClientSimulation(
         await enrollment.participant.executeRound(trainingRound, {
           shuffle: false,
           privacy: options.privacy,
+          ...(secureAggregationMask ? { secureAggregationMask } : {}),
         });
       }
 
