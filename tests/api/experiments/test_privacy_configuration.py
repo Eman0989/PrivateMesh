@@ -1,10 +1,9 @@
 import pytest
-from pydantic import ValidationError
-
 from privatemesh_api.experiments.models import (
     Experiment,
     ExperimentCreate,
 )
+from pydantic import ValidationError
 
 
 def make_payload(
