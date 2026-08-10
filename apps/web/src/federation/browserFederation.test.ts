@@ -92,6 +92,10 @@ function makeExperiment(): Experiment {
     aggregation_strategy: 'fedavg',
     model_type: 'logistic_regression',
     dataset_type: 'synthetic_fraud',
+    differential_privacy_enabled: false,
+    clipping_norm: 1.0,
+    noise_multiplier: 0.8,
+    delta: 1e-5,
     status: 'running',
     created_at:
       '2026-08-07T09:00:00Z',

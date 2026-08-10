@@ -31,6 +31,10 @@ function makeExperiment(status: Experiment["status"]): Experiment {
     aggregation_strategy: "fedavg",
     model_type: "logistic_regression",
     dataset_type: "synthetic_fraud",
+    differential_privacy_enabled: false,
+    clipping_norm: 1.0,
+    noise_multiplier: 0.8,
+    delta: 1e-5,
     status,
     created_at: "2026-08-07T10:00:00Z",
     started_at: status === "draft" ? null : "2026-08-07T10:01:00Z",
@@ -168,6 +172,7 @@ describe("multi-client simulation", () => {
       round: makeRound(1, ["client-1", "client-2", "client-3", "client-4"]),
 
       previousGlobalModel: null,
+      privacyDiagnostics: null,
 
       submission: {
         update: {

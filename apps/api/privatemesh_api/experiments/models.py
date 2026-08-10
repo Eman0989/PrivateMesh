@@ -43,6 +43,10 @@ class ExperimentCreate(BaseModel):
     aggregation_strategy: AggregationStrategy = AggregationStrategy.FEDAVG
     model_type: Literal["logistic_regression"] = "logistic_regression"
     dataset_type: Literal["synthetic_fraud"] = "synthetic_fraud"
+    differential_privacy_enabled: bool = False
+    clipping_norm: float = Field(default=1.0, gt=0)
+    noise_multiplier: float = Field(default=0.8, ge=0)
+    delta: float = Field(default=1e-5, gt=0, lt=1)
 
     @model_validator(mode="after")
     def validate_aggregation_client_count(
@@ -72,6 +76,10 @@ class Experiment(BaseModel):
     aggregation_strategy: AggregationStrategy
     model_type: Literal["logistic_regression"]
     dataset_type: Literal["synthetic_fraud"]
+    differential_privacy_enabled: bool
+    clipping_norm: float
+    noise_multiplier: float
+    delta: float
     status: ExperimentStatus = ExperimentStatus.DRAFT
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None

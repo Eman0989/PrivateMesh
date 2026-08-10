@@ -32,6 +32,10 @@ function makeExperiment(): Experiment {
     aggregation_strategy: 'fedavg',
     model_type: 'logistic_regression',
     dataset_type: 'synthetic_fraud',
+    differential_privacy_enabled: false,
+    clipping_norm: 1.0,
+    noise_multiplier: 0.8,
+    delta: 1e-5,
     status: 'running',
     created_at:
       '2026-08-07T09:00:00Z',
@@ -210,6 +214,10 @@ describe(
         ).toBeNull()
 
         expect(
+          result.privacyDiagnostics,
+        ).toBeNull()
+
+        expect(
           api.submitUpdate,
         ).toHaveBeenCalledOnce()
 
@@ -267,6 +275,102 @@ describe(
         expect(
           api.submitUpdate,
         ).toHaveBeenCalledOnce()
+      },
+    )
+
+    it(
+      'clips the submitted local update when differential privacy is enabled',
+      async () => {
+        const dataset =
+          generateFraudDataset({
+            institution:
+              'northstar',
+            size: 128,
+            seed: 4010,
+          })
+
+        const round =
+          makeRound(1)
+
+        const api =
+          makeApi(round)
+
+        const participant =
+          new BrowserFederationParticipant(
+            api,
+            'experiment-1',
+            makeClient(
+              dataset.transactions
+                .length,
+            ),
+            dataset,
+          )
+
+        const result =
+          await participant.executeRound(
+            round,
+            {
+              shuffle: false,
+              privacy: {
+                enabled: true,
+                clippingNorm: 0.01,
+                noiseMultiplier: 0,
+                delta: 1e-5,
+              },
+            },
+          )
+
+        expect(
+          result.privacyDiagnostics,
+        ).not.toBeNull()
+
+        expect(
+          result.privacyDiagnostics
+            ?.enabled,
+        ).toBe(true)
+
+        expect(
+          result.privacyDiagnostics
+            ?.clippedDeltaNorm ??
+            Infinity,
+        ).toBeLessThanOrEqual(
+          0.010000001,
+        )
+
+        const submitUpdate =
+          vi.mocked(
+            api.submitUpdate,
+          )
+
+        expect(
+          submitUpdate,
+        ).toHaveBeenCalledOnce()
+
+        const submittedPayload =
+          submitUpdate.mock.calls[0][3]
+
+        const submittedNorm =
+          Math.sqrt(
+            submittedPayload.weights
+              .reduce(
+                (
+                  total,
+                  weight,
+                ) =>
+                  total +
+                  weight *
+                    weight,
+                0,
+              ) +
+              submittedPayload.bias *
+                submittedPayload.bias,
+          )
+
+        expect(
+          submittedNorm,
+        ).toBeLessThanOrEqual(
+          0.010000001,
+        )
       },
     )
 
