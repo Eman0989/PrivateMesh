@@ -1,9 +1,30 @@
 """Persistence abstractions for federated experiments."""
 
 from threading import RLock
+from typing import Protocol
 from uuid import UUID
 
 from privatemesh_api.experiments.models import Experiment
+
+
+class ExperimentRepository(Protocol):
+    """Persistence contract required by the experiment service."""
+
+    def create(self, experiment: Experiment) -> Experiment:
+        """Store and return a new experiment."""
+        ...
+
+    def get(self, experiment_id: UUID) -> Experiment | None:
+        """Return an experiment by ID when it exists."""
+        ...
+
+    def list_all(self) -> list[Experiment]:
+        """Return experiments ordered from newest to oldest."""
+        ...
+
+    def save(self, experiment: Experiment) -> Experiment:
+        """Insert or replace an experiment."""
+        ...
 
 
 class InMemoryExperimentRepository:

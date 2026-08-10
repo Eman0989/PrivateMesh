@@ -7,7 +7,7 @@ from privatemesh_api.events.models import (
     ExperimentEventType,
 )
 from privatemesh_api.events.repository import (
-    InMemoryEventRepository,
+    EventRepository,
 )
 
 
@@ -16,7 +16,7 @@ class EventService:
 
     def __init__(
         self,
-        repository: InMemoryEventRepository,
+        repository: EventRepository,
     ) -> None:
         self._repository = repository
 

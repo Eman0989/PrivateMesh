@@ -15,7 +15,7 @@ from privatemesh_api.experiments.models import (
     ExperimentStatus,
 )
 from privatemesh_api.experiments.repository import (
-    InMemoryExperimentRepository,
+    ExperimentRepository,
 )
 
 
@@ -24,7 +24,7 @@ class ExperimentService:
 
     def __init__(
         self,
-        repository: InMemoryExperimentRepository,
+        repository: ExperimentRepository,
         event_service: EventService | None = None,
     ) -> None:
         self._repository = repository

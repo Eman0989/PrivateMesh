@@ -26,7 +26,7 @@ from privatemesh_api.rounds.models import (
     TrainingRound,
     UpdateSubmissionResult,
 )
-from privatemesh_api.rounds.repository import InMemoryRoundRepository
+from privatemesh_api.rounds.repository import RoundRepository
 
 
 class RoundService:
@@ -34,7 +34,7 @@ class RoundService:
 
     def __init__(
         self,
-        repository: InMemoryRoundRepository,
+        repository: RoundRepository,
         experiment_service: ExperimentService,
         client_service: ClientService,
         event_service: EventService | None = None,

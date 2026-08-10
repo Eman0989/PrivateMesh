@@ -15,7 +15,7 @@ from privatemesh_api.clients.models import (
     ClientStatus,
     FederatedClient,
 )
-from privatemesh_api.clients.repository import InMemoryClientRepository
+from privatemesh_api.clients.repository import ClientRepository
 from privatemesh_api.events.models import ExperimentEventType
 from privatemesh_api.events.service import EventService
 from privatemesh_api.experiments.models import ExperimentStatus
@@ -27,7 +27,7 @@ class ClientService:
 
     def __init__(
         self,
-        repository: InMemoryClientRepository,
+        repository: ClientRepository,
         experiment_service: ExperimentService,
         event_service: EventService | None = None,
     ) -> None:

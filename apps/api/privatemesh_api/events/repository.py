@@ -1,12 +1,35 @@
 """In-memory append-only storage for experiment lifecycle events."""
 
 from threading import Lock
+from typing import Protocol
 from uuid import UUID
 
 from privatemesh_api.events.models import (
     ExperimentEvent,
     ExperimentEventType,
 )
+
+
+class EventRepository(Protocol):
+    """Persistence contract required by the event service."""
+
+    def append(
+        self,
+        experiment_id: UUID,
+        event_type: ExperimentEventType,
+        data: dict[str, object] | None = None,
+    ) -> ExperimentEvent:
+        """Append and return the next event in an experiment stream."""
+        ...
+
+    def list_for_experiment(
+        self,
+        experiment_id: UUID,
+        *,
+        after_sequence: int = 0,
+    ) -> list[ExperimentEvent]:
+        """Return events occurring after a sequence number."""
+        ...
 
 
 class InMemoryEventRepository:

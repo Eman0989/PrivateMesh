@@ -3,10 +3,13 @@
 from privatemesh_api.clients.dependencies import client_service
 from privatemesh_api.events.dependencies import event_service
 from privatemesh_api.experiments.dependencies import experiment_service
-from privatemesh_api.rounds.repository import InMemoryRoundRepository
 from privatemesh_api.rounds.service import RoundService
+from privatemesh_api.rounds.sqlite_repository import (
+    SQLiteRoundRepository,
+)
+from privatemesh_api.storage.runtime import database
 
-round_repository = InMemoryRoundRepository()
+round_repository = SQLiteRoundRepository(database)
 
 round_service = RoundService(
     round_repository,
