@@ -430,4 +430,3 @@ def test_notification_failure_does_not_undo_durable_recovery() -> None:
     ]
 
     assert len(failure_events) == 1
-
