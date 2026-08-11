@@ -103,6 +103,7 @@ def start_experiment(
             detail=str(error),
         ) from error
 
+
 @router.post(
     "/experiments/{experiment_id}/fail",
     response_model=Experiment,

@@ -64,9 +64,7 @@ class ExperimentFailureRecoveryService:
             ).fetchone()
 
             if experiment_row is None:
-                raise ExperimentNotFoundError(
-                    f"Experiment {experiment_id} was not found."
-                )
+                raise ExperimentNotFoundError(f"Experiment {experiment_id} was not found.")
 
             experiment = Experiment.model_validate_json(
                 experiment_row["payload_json"],
@@ -76,9 +74,7 @@ class ExperimentFailureRecoveryService:
                 return experiment
 
             if experiment.status == ExperimentStatus.COMPLETED:
-                raise ExperimentStateError(
-                    "Completed experiments cannot be failed."
-                )
+                raise ExperimentStateError("Completed experiments cannot be failed.")
 
             failed_at = datetime.now(UTC)
 

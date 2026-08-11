@@ -136,14 +136,10 @@ def test_sse_stream_closes_after_experiment_failure() -> None:
         },
     )
 
-    response = client.get(
-        f"/api/v1/experiments/{experiment_id}/events"
-    )
+    response = client.get(f"/api/v1/experiments/{experiment_id}/events")
 
     assert response.status_code == 200
-    assert response.headers["content-type"].startswith(
-        "text/event-stream"
-    )
+    assert response.headers["content-type"].startswith("text/event-stream")
     assert "event: experiment_created" in response.text
     assert "event: experiment_failed" in response.text
 

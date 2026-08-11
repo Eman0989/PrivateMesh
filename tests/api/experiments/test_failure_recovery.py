@@ -83,8 +83,7 @@ def test_fail_running_experiment_fails_active_round() -> None:
         registered = response.json()
 
         response = client.post(
-            f"/api/v1/experiments/{experiment_id}"
-            f"/clients/{registered['id']}/ready",
+            f"/api/v1/experiments/{experiment_id}/clients/{registered['id']}/ready",
         )
         assert response.status_code == 200
 
@@ -164,8 +163,7 @@ def test_failure_preserves_completed_round_and_aggregate() -> None:
         registered_clients.append(registered)
 
         response = client.post(
-            f"/api/v1/experiments/{experiment_id}"
-            f"/clients/{registered['id']}/ready",
+            f"/api/v1/experiments/{experiment_id}/clients/{registered['id']}/ready",
         )
         assert response.status_code == 200
 
@@ -196,16 +194,14 @@ def test_failure_preserves_completed_round_and_aggregate() -> None:
         assert response.status_code == 201
 
     response = client.post(
-        f"/api/v1/experiments/{experiment_id}"
-        f"/rounds/{first_round_id}/aggregate",
+        f"/api/v1/experiments/{experiment_id}/rounds/{first_round_id}/aggregate",
     )
     assert response.status_code == 200
 
     first_aggregate = response.json()
 
     response = client.get(
-        f"/api/v1/experiments/{experiment_id}"
-        f"/rounds/{first_round_id}",
+        f"/api/v1/experiments/{experiment_id}/rounds/{first_round_id}",
     )
     assert response.status_code == 200
 
@@ -231,29 +227,23 @@ def test_failure_preserves_completed_round_and_aggregate() -> None:
     assert response.json()["status"] == "failed"
 
     response = client.get(
-        f"/api/v1/experiments/{experiment_id}"
-        f"/rounds/{first_round_id}",
+        f"/api/v1/experiments/{experiment_id}/rounds/{first_round_id}",
     )
     assert response.status_code == 200
 
     first_round_after_failure = response.json()
 
     assert first_round_after_failure["status"] == "completed"
-    assert (
-        first_round_after_failure["completed_at"]
-        == first_round_before_failure["completed_at"]
-    )
+    assert first_round_after_failure["completed_at"] == first_round_before_failure["completed_at"]
 
     response = client.get(
-        f"/api/v1/experiments/{experiment_id}"
-        f"/rounds/{first_round_id}/aggregate",
+        f"/api/v1/experiments/{experiment_id}/rounds/{first_round_id}/aggregate",
     )
     assert response.status_code == 200
     assert response.json() == first_aggregate
 
     response = client.get(
-        f"/api/v1/experiments/{experiment_id}"
-        f"/rounds/{second_round['id']}",
+        f"/api/v1/experiments/{experiment_id}/rounds/{second_round['id']}",
     )
     assert response.status_code == 200
 
@@ -300,20 +290,13 @@ def test_repeated_failure_is_idempotent() -> None:
     assert first_response.json()["status"] == "failed"
     assert second_response.json()["status"] == "failed"
 
-    assert (
-        second_response.json()["completed_at"]
-        == first_response.json()["completed_at"]
-    )
+    assert second_response.json()["completed_at"] == first_response.json()["completed_at"]
 
     events = event_service.list_events(
         UUID(experiment_id),
     )
 
-    failure_events = [
-        event
-        for event in events
-        if event.type.value == "experiment_failed"
-    ]
+    failure_events = [event for event in events if event.type.value == "experiment_failed"]
 
     assert len(failure_events) == 1
 
@@ -358,8 +341,7 @@ def test_completed_experiment_cannot_be_failed() -> None:
         registered_clients.append(registered)
 
         response = client.post(
-            f"/api/v1/experiments/{experiment_id}"
-            f"/clients/{registered['id']}/ready",
+            f"/api/v1/experiments/{experiment_id}/clients/{registered['id']}/ready",
         )
         assert response.status_code == 200
 
@@ -390,8 +372,7 @@ def test_completed_experiment_cannot_be_failed() -> None:
         assert response.status_code == 201
 
     response = client.post(
-        f"/api/v1/experiments/{experiment_id}"
-        f"/rounds/{round_id}/aggregate",
+        f"/api/v1/experiments/{experiment_id}/rounds/{round_id}/aggregate",
     )
     assert response.status_code == 200
 
@@ -400,10 +381,7 @@ def test_completed_experiment_cannot_be_failed() -> None:
     )
 
     assert response.status_code == 409
-    assert (
-        response.json()["detail"]
-        == "Completed experiments cannot be failed."
-    )
+    assert response.json()["detail"] == "Completed experiments cannot be failed."
 
     response = client.get(
         f"/api/v1/experiments/{experiment_id}",
@@ -450,8 +428,7 @@ def test_failure_recovery_rolls_back_atomically() -> None:
         registered = response.json()
 
         response = client.post(
-            f"/api/v1/experiments/{experiment_id}"
-            f"/clients/{registered['id']}/ready",
+            f"/api/v1/experiments/{experiment_id}/clients/{registered['id']}/ready",
         )
         assert response.status_code == 200
 
@@ -487,9 +464,7 @@ def test_failure_recovery_rolls_back_atomically() -> None:
             )
     finally:
         with database.connect() as connection:
-            connection.execute(
-                "DROP TRIGGER IF EXISTS fail_recovery_event_insert"
-            )
+            connection.execute("DROP TRIGGER IF EXISTS fail_recovery_event_insert")
 
     response = client.get(
         f"/api/v1/experiments/{experiment_id}",
@@ -512,7 +487,8 @@ def test_failure_recovery_rolls_back_atomically() -> None:
     )
 
     assert all(
-        event.type.value not in {
+        event.type.value
+        not in {
             "round_failed",
             "experiment_failed",
         }
@@ -539,9 +515,7 @@ def test_notification_failure_does_not_undo_durable_recovery() -> None:
     coordinator = Mock(
         spec=RuntimeEventCoordinator,
     )
-    coordinator.notify.side_effect = RuntimeError(
-        "runtime notification failed"
-    )
+    coordinator.notify.side_effect = RuntimeError("runtime notification failed")
 
     service = ExperimentFailureRecoveryService(
         database,
@@ -568,10 +542,6 @@ def test_notification_failure_does_not_undo_durable_recovery() -> None:
         UUID(experiment_id),
     )
 
-    failure_events = [
-        event
-        for event in events
-        if event.type.value == "experiment_failed"
-    ]
+    failure_events = [event for event in events if event.type.value == "experiment_failed"]
 
     assert len(failure_events) == 1
