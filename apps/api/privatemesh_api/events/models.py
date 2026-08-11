@@ -23,8 +23,10 @@ class ExperimentEventType(StrEnum):
 
     AGGREGATION_STARTED = "aggregation_started"
     ROUND_COMPLETED = "round_completed"
+    ROUND_FAILED = "round_failed"
 
     EXPERIMENT_COMPLETED = "experiment_completed"
+    EXPERIMENT_FAILED = "experiment_failed"
 
 
 class ExperimentEvent(BaseModel):

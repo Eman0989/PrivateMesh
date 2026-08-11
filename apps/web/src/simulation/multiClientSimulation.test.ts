@@ -351,6 +351,92 @@ describe("multi-client simulation", () => {
     }
   });
 
+  it("marks a created experiment failed when federation setup throws", async () => {
+    const originalError = new Error(
+      "Federation setup failed.",
+    );
+
+    const createExperiment = vi.fn(
+      async () => makeExperiment("draft"),
+    );
+
+    const startExperiment = vi.fn(
+      async () => {
+        throw originalError;
+      },
+    );
+
+    const failExperiment = vi.fn(
+      async () => makeExperiment("failed"),
+    );
+
+    const api = {
+      createExperiment,
+      startExperiment,
+      failExperiment,
+    } as unknown as PrivateMeshClient;
+
+    await expect(
+      runMultiClientSimulation(api),
+    ).rejects.toBe(originalError);
+
+    expect(
+      failExperiment,
+    ).toHaveBeenCalledOnce();
+
+    expect(
+      failExperiment,
+    ).toHaveBeenCalledWith(
+      "experiment-1",
+    );
+  });
+
+  it("preserves the original error when failure recovery also throws", async () => {
+    const originalError = new Error(
+      "Federation setup failed.",
+    );
+
+    const recoveryError = new Error(
+      "Failure recovery failed.",
+    );
+
+    const createExperiment = vi.fn(
+      async () => makeExperiment("draft"),
+    );
+
+    const startExperiment = vi.fn(
+      async () => {
+        throw originalError;
+      },
+    );
+
+    const failExperiment = vi.fn(
+      async () => {
+        throw recoveryError;
+      },
+    );
+
+    const api = {
+      createExperiment,
+      startExperiment,
+      failExperiment,
+    } as unknown as PrivateMeshClient;
+
+    await expect(
+      runMultiClientSimulation(api),
+    ).rejects.toBe(originalError);
+
+    expect(
+      failExperiment,
+    ).toHaveBeenCalledOnce();
+
+    expect(
+      failExperiment,
+    ).toHaveBeenCalledWith(
+      "experiment-1",
+    );
+  });
+
   it("rejects fewer than two selected institutions before API work", async () => {
     const api = {
       createExperiment: vi.fn(),

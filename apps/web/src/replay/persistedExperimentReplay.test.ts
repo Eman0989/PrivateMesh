@@ -126,6 +126,63 @@ describe("loadPersistedExperimentReplay", () => {
     expect(getAggregate).toHaveBeenNthCalledWith(2, "experiment-1", "round-2");
   });
 
+  it("reconstructs a failed experiment with its completed rounds", async () => {
+    const experiment = {
+      ...makeExperiment(),
+      status: "failed" as const,
+      completed_at: "2026-08-11T08:20:00Z",
+    };
+
+    const completedRound = makeRound(1, "completed");
+
+    const failedRound = {
+      ...makeRound(2, "failed"),
+      received_updates: 2,
+      completed_at: "2026-08-11T08:20:00Z",
+    };
+
+    const getAggregate = vi.fn(
+      async (_experimentId: string, roundId: string) => {
+        const roundNumber = Number(roundId.replace("round-", ""));
+
+        return makeAggregate(roundNumber);
+      },
+    );
+
+    const api: PersistedReplayClient = {
+      getExperiment: vi.fn(async () => experiment),
+      listRounds: vi.fn(async () => [
+        failedRound,
+        completedRound,
+      ]),
+      getAggregate,
+    };
+
+    const replay = await loadPersistedExperimentReplay(
+      api,
+      experiment.id,
+    );
+
+    expect(replay.experiment.status).toBe("failed");
+
+    expect(replay.rounds).toHaveLength(2);
+
+    expect(replay.rounds[0].aggregate).toEqual(
+      makeAggregate(1),
+    );
+
+    expect(replay.rounds[1].round.status).toBe("failed");
+
+    expect(replay.rounds[1].aggregate).toBeNull();
+
+    expect(getAggregate).toHaveBeenCalledOnce();
+
+    expect(getAggregate).toHaveBeenCalledWith(
+      "experiment-1",
+      "round-1",
+    );
+  });
+
   it("rejects a round belonging to another experiment", async () => {
     const experiment = makeExperiment();
 

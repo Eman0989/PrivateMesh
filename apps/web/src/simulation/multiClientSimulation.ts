@@ -350,7 +350,8 @@ export async function runMultiClientSimulation(
       : {}),
   });
 
-  await emitProgress(onProgress, {
+  try {
+    await emitProgress(onProgress, {
     type: "experiment_created",
     experimentId: createdExperiment.id,
     totalRounds: rounds,
@@ -560,4 +561,18 @@ export async function runMultiClientSimulation(
 
     rounds: roundSummaries,
   };
+  } catch (error) {
+    try {
+      await api.failExperiment(
+        createdExperiment.id,
+      );
+    } catch {
+      /*
+       * Recovery must never replace the original
+       * federation failure presented to the caller.
+       */
+    }
+
+    throw error;
+  }
 }
