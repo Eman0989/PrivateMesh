@@ -126,6 +126,153 @@ def test_fail_running_experiment_fails_active_round() -> None:
     assert events[-1].type.value == "experiment_failed"
 
 
+def test_failure_preserves_completed_round_and_aggregate() -> None:
+    """Recovery must preserve durable work from earlier completed rounds."""
+
+    response = client.post(
+        "/api/v1/experiments",
+        json={
+            "name": "Partial progress recovery",
+            "rounds": 2,
+            "minimum_clients": 2,
+            "aggregation_strategy": "fedavg",
+        },
+    )
+    assert response.status_code == 201
+
+    experiment_id = response.json()["id"]
+
+    response = client.post(
+        f"/api/v1/experiments/{experiment_id}/start",
+    )
+    assert response.status_code == 200
+
+    registered_clients = []
+
+    for key in ("northstar-partial", "atlas-partial"):
+        response = client.post(
+            f"/api/v1/experiments/{experiment_id}/clients",
+            json={
+                "client_key": key,
+                "display_name": key,
+                "organization": key,
+                "dataset_size": 256,
+                "feature_count": 3,
+            },
+        )
+        assert response.status_code == 201
+
+        registered = response.json()
+        registered_clients.append(registered)
+
+        response = client.post(
+            f"/api/v1/experiments/{experiment_id}"
+            f"/clients/{registered['id']}/ready",
+        )
+        assert response.status_code == 200
+
+    response = client.post(
+        f"/api/v1/experiments/{experiment_id}/rounds",
+    )
+    assert response.status_code == 201
+
+    first_round_id = response.json()["id"]
+
+    for index, registered in enumerate(registered_clients):
+        response = client.post(
+            f"/api/v1/experiments/{experiment_id}"
+            f"/rounds/{first_round_id}"
+            f"/clients/{registered['id']}/updates",
+            json={
+                "sample_count": 256,
+                "weights": [
+                    0.1 + index,
+                    0.2 + index,
+                    0.3 + index,
+                ],
+                "bias": 0.05,
+                "training_loss": 0.4,
+                "training_accuracy": 0.8,
+            },
+        )
+        assert response.status_code == 201
+
+    response = client.post(
+        f"/api/v1/experiments/{experiment_id}"
+        f"/rounds/{first_round_id}/aggregate",
+    )
+    assert response.status_code == 200
+
+    first_aggregate = response.json()
+
+    response = client.get(
+        f"/api/v1/experiments/{experiment_id}"
+        f"/rounds/{first_round_id}",
+    )
+    assert response.status_code == 200
+
+    first_round_before_failure = response.json()
+
+    assert first_round_before_failure["status"] == "completed"
+    assert first_round_before_failure["completed_at"] is not None
+
+    response = client.post(
+        f"/api/v1/experiments/{experiment_id}/rounds",
+    )
+    assert response.status_code == 201
+
+    second_round = response.json()
+
+    assert second_round["round_number"] == 2
+    assert second_round["status"] == "collecting_updates"
+
+    response = client.post(
+        f"/api/v1/experiments/{experiment_id}/fail",
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "failed"
+
+    response = client.get(
+        f"/api/v1/experiments/{experiment_id}"
+        f"/rounds/{first_round_id}",
+    )
+    assert response.status_code == 200
+
+    first_round_after_failure = response.json()
+
+    assert first_round_after_failure["status"] == "completed"
+    assert (
+        first_round_after_failure["completed_at"]
+        == first_round_before_failure["completed_at"]
+    )
+
+    response = client.get(
+        f"/api/v1/experiments/{experiment_id}"
+        f"/rounds/{first_round_id}/aggregate",
+    )
+    assert response.status_code == 200
+    assert response.json() == first_aggregate
+
+    response = client.get(
+        f"/api/v1/experiments/{experiment_id}"
+        f"/rounds/{second_round['id']}",
+    )
+    assert response.status_code == 200
+
+    failed_second_round = response.json()
+
+    assert failed_second_round["status"] == "failed"
+    assert failed_second_round["completed_at"] is not None
+
+    events = event_service.list_events(
+        UUID(experiment_id),
+    )
+
+    assert events[-2].type.value == "round_failed"
+    assert events[-2].data["round_id"] == second_round["id"]
+    assert events[-1].type.value == "experiment_failed"
+
+
 def test_repeated_failure_is_idempotent() -> None:
     """Repeating terminal recovery must not duplicate failure events."""
 
