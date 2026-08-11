@@ -318,6 +318,47 @@
   background: rgba(21, 74, 53, 0.18);
 }
 
+.history-card-actions {
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.history-replay-button {
+  min-height: 32px;
+  padding: 0 11px;
+
+  flex: 0 0 auto;
+
+  border: 1px solid rgba(46, 229, 157, 0.17);
+  border-radius: 7px;
+
+  color: #76d8ae;
+  background: rgba(17, 65, 46, 0.17);
+
+  font: inherit;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+
+  cursor: pointer;
+
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    color 160ms ease;
+}
+
+.history-replay-button:hover {
+  border-color: rgba(46, 229, 157, 0.34);
+
+  color: #a1ebcb;
+  background: rgba(21, 82, 57, 0.25);
+}
+
 .history-id {
   max-width: 310px;
 
@@ -450,8 +491,15 @@
     grid-template-columns: 1fr;
   }
 
+  .history-card-actions {
+    width: 100%;
+
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
   .history-id {
-    max-width: 100%;
+    max-width: min(310px, 65%);
   }
 }
 

@@ -13,6 +13,7 @@ type ExperimentHistoryClient = Pick<PrivateMeshClient, "listExperiments">;
 interface ExperimentHistoryProps {
   onBack: () => void;
   onNewExperiment: () => void;
+  onReplayExperiment: (experimentId: string) => void;
   api?: ExperimentHistoryClient;
 }
 
@@ -67,6 +68,7 @@ function formatTimestamp(value: string): string {
 function ExperimentHistory({
   onBack,
   onNewExperiment,
+  onReplayExperiment,
   api = defaultApi,
 }: ExperimentHistoryProps) {
   const [experiments, setExperiments] = useState<Experiment[]>([]);
@@ -355,7 +357,17 @@ function ExperimentHistory({
                       </span>
                     </div>
 
-                    <code className="history-id">{experiment.id}</code>
+                    <div className="history-card-actions">
+                      <button
+                        className="history-replay-button"
+                        type="button"
+                        onClick={() => onReplayExperiment(experiment.id)}
+                      >
+                        Replay
+                      </button>
+
+                      <code className="history-id">{experiment.id}</code>
+                    </div>
                   </div>
                 </article>
               ))}

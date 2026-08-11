@@ -3,6 +3,7 @@ import { useState } from "react";
 import PrivateMeshSplash from "./components/splash/PrivateMeshSplash";
 import ExperimentCreation from "./components/experiments/ExperimentCreation";
 import ExperimentHistory from "./components/experiments/ExperimentHistory";
+import ExperimentReplayComparison from "./components/replay/ExperimentReplayComparison";
 import FederationVisualization from "./components/federation/FederationVisualization";
 import ResultsDashboard from "./components/results/ResultsDashboard";
 import type {
@@ -177,8 +178,12 @@ function App() {
   const [showSplash, setShowSplash] = useState(true);
 
   const [view, setView] = useState<
-    "overview" | "history" | "experiment" | "federation" | "results"
+    "overview" | "history" | "replay" | "experiment" | "federation" | "results"
   >("overview");
+
+  const [replayExperimentId, setReplayExperimentId] = useState<string | null>(
+    null,
+  );
 
   const [federationOptions, setFederationOptions] =
     useState<MultiClientSimulationOptions | null>(null);
@@ -195,6 +200,19 @@ function App() {
       <ExperimentHistory
         onBack={() => setView("overview")}
         onNewExperiment={() => setView("experiment")}
+        onReplayExperiment={(experimentId) => {
+          setReplayExperimentId(experimentId);
+          setView("replay");
+        }}
+      />
+    );
+  }
+
+  if (view === "replay" && replayExperimentId) {
+    return (
+      <ExperimentReplayComparison
+        experimentId={replayExperimentId}
+        onBack={() => setView("history")}
       />
     );
   }
