@@ -1,6 +1,8 @@
 services:
   redis:
     image: redis:8-alpine
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
@@ -16,6 +18,13 @@ services:
       PRIVATEMESH_REDIS_URL: redis://redis:6379/0
     volumes:
       - privatemesh-data:/var/lib/privatemesh
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       redis:
         condition: service_healthy
@@ -36,6 +45,8 @@ services:
     build:
       context: .
       dockerfile: infra/docker/web.Dockerfile
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "5173:80"
     depends_on:
