@@ -50,7 +50,8 @@ type ServerLifecycleEventType =
   | "client_submitted"
   | "aggregation_started"
   | "round_completed"
-  | "experiment_completed";
+  | "experiment_completed"
+  | "experiment_failed";
 
 interface ServerExperimentEvent {
   sequence: number;
@@ -71,6 +72,7 @@ const SERVER_LIFECYCLE_EVENTS: readonly ServerLifecycleEventType[] = [
   "aggregation_started",
   "round_completed",
   "experiment_completed",
+  "experiment_failed",
 ];
 
 const EVENT_DELAY: Record<FederationProgressEvent["type"], number> = {
@@ -806,6 +808,22 @@ function FederationVisualization({
 
             break;
           }
+
+case "experiment_failed": {
+  /*
+   * Failed experiments are terminal as well.
+   * Close the EventSource immediately so the
+   * browser does not reconnect after the
+   * server closes the failed stream.
+   */
+  source.close();
+
+  if (eventSourceRef.current === source) {
+    eventSourceRef.current = null;
+  }
+
+  break;
+}
         }
       };
 

@@ -122,6 +122,28 @@ def test_sse_stream_returns_ordered_events() -> None:
     assert "event: experiment_completed" in body
 
 
+def test_sse_stream_closes_after_experiment_failure() -> None:
+    """A terminal failure event should close the SSE response."""
+
+    experiment = create_experiment()
+    experiment_id = UUID(str(experiment["id"]))
+
+    event_service.publish(
+        experiment_id,
+        ExperimentEventType.EXPERIMENT_FAILED,
+        {
+            "status": "failed",
+        },
+    )
+
+    response = client.get(f"/api/v1/experiments/{experiment_id}/events")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert "event: experiment_created" in response.text
+    assert "event: experiment_failed" in response.text
+
+
 def test_sse_stream_can_resume_after_sequence() -> None:
     """The after query should skip events already consumed."""
 
