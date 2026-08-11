@@ -25,7 +25,6 @@ from privatemesh_api.rounds.models import (
 )
 from privatemesh_api.storage.sqlite import SQLiteDatabase
 
-
 _ACTIVE_ROUND_STATUSES = {
     RoundStatus.COLLECTING_UPDATES,
     RoundStatus.READY_TO_AGGREGATE,

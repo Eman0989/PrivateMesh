@@ -1,20 +1,19 @@
 """API tests for terminal experiment failure recovery."""
 
-from collections.abc import Iterator
 import sqlite3
+from collections.abc import Iterator
 from unittest.mock import Mock
 from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
-
 from privatemesh_api.clients.dependencies import client_repository
+from privatemesh_api.coordination.events import (
+    RuntimeEventCoordinator,
+)
 from privatemesh_api.events.dependencies import (
     event_repository,
     event_service,
-)
-from privatemesh_api.coordination.events import (
-    RuntimeEventCoordinator,
 )
 from privatemesh_api.experiments.dependencies import (
     experiment_failure_recovery_service,
@@ -23,10 +22,9 @@ from privatemesh_api.experiments.dependencies import (
 from privatemesh_api.experiments.recovery import (
     ExperimentFailureRecoveryService,
 )
-from privatemesh_api.storage.runtime import database
 from privatemesh_api.main import app
 from privatemesh_api.rounds.dependencies import round_repository
-
+from privatemesh_api.storage.runtime import database
 
 client = TestClient(app)
 
