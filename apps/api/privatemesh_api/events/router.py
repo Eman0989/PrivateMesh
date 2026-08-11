@@ -59,6 +59,7 @@ ExperimentServiceDependency = Annotated[
 
 TERMINAL_EVENTS = {
     ExperimentEventType.EXPERIMENT_COMPLETED,
+    ExperimentEventType.EXPERIMENT_FAILED,
 }
 
 EVENT_NOTIFICATION_WAIT_SECONDS = 5.0

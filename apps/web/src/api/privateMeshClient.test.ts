@@ -88,6 +88,52 @@ describe('PrivateMeshClient', () => {
     )
   })
 
+  it('fails an unfinished experiment', async () => {
+    const responseBody = {
+      id: 'experiment-1',
+      status: 'failed',
+      completed_at: '2026-08-11T14:00:00Z',
+    }
+
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        jsonResponse(responseBody),
+    )
+
+    vi.stubGlobal(
+      'fetch',
+      fetchMock,
+    )
+
+    const api =
+      new PrivateMeshClient(
+        'http://127.0.0.1:8000/',
+      )
+
+    const experiment =
+      await api.failExperiment(
+        'experiment-1',
+      )
+
+    expect(fetchMock).toHaveBeenCalledOnce()
+
+    const [
+      url,
+      init,
+    ] = fetchMock.mock.calls[0]
+
+    expect(url).toBe(
+      'http://127.0.0.1:8000' +
+        '/api/v1/experiments/' +
+        'experiment-1/fail',
+    )
+
+    expect(init?.method).toBe('POST')
+    expect(experiment).toEqual(
+      responseBody,
+    )
+  })
+
   it('registers a browser client', async () => {
     const fetchMock = vi.fn<typeof fetch>(
       async () =>

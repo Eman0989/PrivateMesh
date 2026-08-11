@@ -281,6 +281,18 @@ export class PrivateMeshClient {
     )
   }
 
+  failExperiment(
+    experimentId: string,
+  ): Promise<Experiment> {
+    return request(
+      this.baseUrl,
+      `/api/v1/experiments/${experimentId}/fail`,
+      {
+        method: 'POST',
+      },
+    )
+  }
+
   getExperiment(
     experimentId: string,
   ): Promise<Experiment> {
