@@ -32,6 +32,62 @@ function jsonResponse(
 }
 
 describe('PrivateMeshClient', () => {
+  it('lists persisted experiments', async () => {
+    const responseBody = [
+      {
+        id: 'experiment-new',
+        name: 'Newest federation',
+        status: 'completed',
+        created_at: '2026-08-11T10:00:00Z',
+      },
+      {
+        id: 'experiment-old',
+        name: 'Earlier federation',
+        status: 'completed',
+        created_at: '2026-08-10T10:00:00Z',
+      },
+    ]
+
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        jsonResponse(responseBody),
+    )
+
+    vi.stubGlobal(
+      'fetch',
+      fetchMock,
+    )
+
+    const api =
+      new PrivateMeshClient(
+        'http://127.0.0.1:8000/',
+      )
+
+    const experiments =
+      await api.listExperiments()
+
+    expect(fetchMock).toHaveBeenCalledOnce()
+
+    expect(
+      fetchMock.mock.calls[0][0],
+    ).toBe(
+      'http://127.0.0.1:8000' +
+        '/api/v1/experiments',
+    )
+
+    expect(
+      fetchMock.mock.calls[0][1],
+    ).toEqual({
+      headers: {
+        Accept: 'application/json',
+      },
+    })
+
+    expect(experiments).toEqual(
+      responseBody,
+    )
+  })
+
   it('registers a browser client', async () => {
     const fetchMock = vi.fn<typeof fetch>(
       async () =>
