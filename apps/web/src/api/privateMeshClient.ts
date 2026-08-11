@@ -262,6 +262,13 @@ export class PrivateMeshClient {
     )
   }
 
+  listExperiments(): Promise<Experiment[]> {
+    return request(
+      this.baseUrl,
+      '/api/v1/experiments',
+    )
+  }
+
   startExperiment(
     experimentId: string,
   ): Promise<Experiment> {

@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import PrivateMeshSplash from "./components/splash/PrivateMeshSplash";
 import ExperimentCreation from "./components/experiments/ExperimentCreation";
+import ExperimentHistory from "./components/experiments/ExperimentHistory";
 import FederationVisualization from "./components/federation/FederationVisualization";
 import ResultsDashboard from "./components/results/ResultsDashboard";
 import type {
@@ -176,7 +177,7 @@ function App() {
   const [showSplash, setShowSplash] = useState(true);
 
   const [view, setView] = useState<
-    "overview" | "experiment" | "federation" | "results"
+    "overview" | "history" | "experiment" | "federation" | "results"
   >("overview");
 
   const [federationOptions, setFederationOptions] =
@@ -187,6 +188,15 @@ function App() {
 
   if (showSplash) {
     return <PrivateMeshSplash onComplete={() => setShowSplash(false)} />;
+  }
+
+  if (view === "history") {
+    return (
+      <ExperimentHistory
+        onBack={() => setView("overview")}
+        onNewExperiment={() => setView("experiment")}
+      />
+    );
   }
 
   if (view === "experiment") {
@@ -250,7 +260,7 @@ function App() {
           <button
             className="nav-item"
             type="button"
-            onClick={() => setView("experiment")}
+            onClick={() => setView("history")}
           >
             <span className="nav-glyph">02</span>
             Experiments
