@@ -388,11 +388,6 @@
 }
 
 .replay-table-wrap {
-  min8px;
-  letter-spacing: 0.05em;
-}
-
-.replay-table-wrap {
   min-width: 0;
   overflow-x: auto;
 
