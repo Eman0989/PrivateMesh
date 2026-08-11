@@ -270,7 +270,11 @@ function App() {
         </div>
 
         <nav className="sidebar-nav" aria-label="Primary navigation">
-          <button className="nav-item nav-active" type="button">
+          <button
+            className="nav-item nav-active"
+            type="button"
+            aria-current="page"
+          >
             <span className="nav-glyph">01</span>
             Overview
           </button>
@@ -284,12 +288,30 @@ function App() {
             Experiments
           </button>
 
-          <button className="nav-item" type="button">
+          <button
+            className="nav-item"
+            type="button"
+            aria-controls="participants"
+            onClick={() =>
+              document
+                .getElementById("participants")
+                ?.scrollIntoView({ block: "start" })
+            }
+          >
             <span className="nav-glyph">03</span>
             Participants
           </button>
 
-          <button className="nav-item" type="button">
+          <button
+            className="nav-item"
+            type="button"
+            aria-controls="defenses"
+            onClick={() =>
+              document
+                .getElementById("defenses")
+                ?.scrollIntoView({ block: "start" })
+            }
+          >
             <span className="nav-glyph">04</span>
             Defenses
           </button>
@@ -427,7 +449,7 @@ function App() {
         </section>
 
         <section className="dashboard-grid">
-          <article className="panel defense-panel">
+          <article id="defenses" className="panel defense-panel">
             <div className="panel-header">
               <div>
                 <span className="section-label">DEFENSE ANALYSIS</span>
@@ -501,7 +523,7 @@ function App() {
           </article>
         </section>
 
-        <section className="participants-section">
+        <section id="participants" className="participants-section">
           <div className="section-heading">
             <div>
               <span className="section-label">FEDERATION</span>
