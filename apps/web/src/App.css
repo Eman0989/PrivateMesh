@@ -103,6 +103,11 @@
   background: #111719;
 }
 
+.nav-item:focus-visible {
+  outline: 2px solid #2ee59d;
+  outline-offset: 2px;
+}
+
 .nav-active {
   color: #ecfff7;
   background:
@@ -269,6 +274,11 @@
   transform: translateY(-1px);
   box-shadow:
     0 8px 28px rgba(46, 229, 157, 0.17);
+}
+
+.run-button:focus-visible {
+  outline: 2px solid #b8ffe0;
+  outline-offset: 3px;
 }
 
 .hero-panel {
