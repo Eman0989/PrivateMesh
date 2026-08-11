@@ -1,0 +1,9 @@
+services:
+  redis:
+    restart: unless-stopped
+
+  api:
+    restart: unless-stopped
+
+  web:
+    restart: unless-stopped
