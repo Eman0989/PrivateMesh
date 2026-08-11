@@ -160,3 +160,30 @@ jobs:
       - name: Show API log on failure
         if: failure()
         run: cat /tmp/privatemesh-api.log
+
+  deployment:
+    name: Deployment
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate base Compose
+        run: docker compose config --quiet
+
+      - name: Validate production Compose
+        run: |
+          docker compose \
+            --env-file .env.production.example \
+            -f compose.yaml \
+            -f compose.prod.yaml \
+            config --quiet
+
+      - name: Build deployment images
+        run: |
+          docker compose \
+            --env-file .env.production.example \
+            -f compose.yaml \
+            -f compose.prod.yaml \
+            build api web

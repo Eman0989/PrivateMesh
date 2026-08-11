@@ -48,7 +48,7 @@ services:
     security_opt:
       - no-new-privileges:true
     ports:
-      - "5173:80"
+      - "${PRIVATEMESH_WEB_PORT:-5173}:80"
     depends_on:
       api:
         condition: service_healthy
