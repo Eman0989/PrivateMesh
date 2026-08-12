@@ -967,7 +967,7 @@ case "experiment_failed": {
 
           <div className="version">
             PrivateMesh
-            <span>v0.1.0</span>
+            <span>v1.0.0</span>
           </div>
         </div>
       </aside>
