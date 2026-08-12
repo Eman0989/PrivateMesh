@@ -22,6 +22,18 @@
 
 </div>
 
+<p align="center">
+  <img
+    src="docs/assets/privatemesh-defense-benchmark.png"
+    alt="PrivateMesh defense benchmark comparing federated aggregation strategies under a model-poisoning attack"
+    width="100%"
+  />
+</p>
+
+<p align="center">
+  <em>Defense benchmark — one poisoned client, three aggregation strategies, 99.97% reduction in poisoned-model drift, and 0 B raw data sent.</em>
+</p>
+
 ---
 
 ## 🌐 Project Overview
