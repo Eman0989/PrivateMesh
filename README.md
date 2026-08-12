@@ -13,7 +13,7 @@
 
 <br />
 
-![Version](https://img.shields.io/badge/version-v0.1.0-18181b?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-v1.0.0-18181b?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-FastAPI-18181b?style=for-the-badge&logo=python)
 ![React](https://img.shields.io/badge/React-TypeScript-18181b?style=for-the-badge&logo=react)
 ![SQLite](https://img.shields.io/badge/SQLite-persistence-18181b?style=for-the-badge&logo=sqlite)
@@ -1027,7 +1027,7 @@ Example response:
 {
   "status": "ok",
   "service": "privatemesh-api",
-  "version": "0.1.0"
+  "version": "1.0.0"
 }
 ```
 
